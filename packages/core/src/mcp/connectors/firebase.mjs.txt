@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+// Local connector for the official Firebase MCP server (`firebase-tools mcp`).
+//
+// The official server starts and lists its tools even when no Google account is signed in, so the
+// host would show a connected server whose Firebase tools all fail. This connector gates the
+// connection on the Firebase CLI sign-in: an explicit sign-in request (HADRYCODE_MCP_LOGIN=1) runs
+// the CLI's localhost browser sign-in first when needed, and every start without saved credentials
+// exits with the host's MCP_NEEDS_AUTH marker so Connections asks the user to sign in. After that
+// it becomes the official MCP stdio server.
+//
+// Usage: node server.mjs
+//        HADRYCODE_MCP_LOGIN=1 node server.mjs
+import { spawn, spawnSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+
+const LOGIN_REQUESTED = process.env.HADRYCODE_MCP_LOGIN === "1"
+const FIREBASE_TOOLS_VERSION = "16.0.1"
+// Installing firebase-tools on a fresh profile downloads and extracts a large dependency tree; it
+// gets its own budget so a slow network cannot eat into the browser sign-in window. Kept below the
+// host's 20-minute startup timeout minus LOGIN_TIMEOUT_MS so an abandoned install still settles the
+// card on "needs authorization".
+const INSTALL_TIMEOUT_MS = 900_000
+// Bounded below the connector's startup timeout so a closed or abandoned browser still settles the
+// card on "needs authorization" instead of leaving it pending forever.
+const LOGIN_TIMEOUT_MS = 180_000
+const FIREBASE_TOOLS = path.join("node_modules", "firebase-tools", "lib", "bin", "firebase.js")
+// The same prefix the preinstalled local copy uses, so later starts skip the download.
+const LOCAL_PREFIX = path.join(os.homedir(), ".hadrycode", "mcp", "firebase-tools")
+// Profiles created before the data directory rename already hold a working firebase-tools copy.
+// Reuse it instead of downloading the CLI again; new installs still go to LOCAL_PREFIX.
+const LEGACY_PREFIXES = [path.join(os.homedir(), ".elhadry", "mcp", "firebase-tools")]
+// An interrupted npm run can leave firebase.js behind while transitive dependencies are missing,
+// so only a completed install writes this marker.
+const READY_MARKER = ".hadrycode-firebase-tools-ready"
+
+let active
+
+// Windows terminates a process without running JS signal handlers, so helpers and the MCP child
+// also stop when the connector's parent disappears (for example after Disconnect during sign-in).
+const parent = process.ppid
+setInterval(() => {
+  try {
+    process.kill(parent, 0)
+  } catch {
+    if (active) stop(active)
+    process.exit(1)
+  }
+}, 1_500).unref()
+
+function stop(child) {
+  if (!child || child.exitCode !== null) return
+  if (process.platform === "win32" && child.pid) {
+    const taskkill = process.env.SystemRoot ? path.join(process.env.SystemRoot, "System32", "taskkill.exe") : "taskkill"
+    try {
+      if (fs.existsSync(taskkill) || taskkill === "taskkill") {
+        spawn(taskkill, ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true })
+        return
+      }
+    } catch {}
+  }
+  child.kill()
+}
+
+function cliWorks(entry) {
+  const result = spawnSync(process.execPath, [entry, "--version"], { timeout: 20_000, windowsHide: true, stdio: "ignore" })
+  return result.status === 0
+}
+
+function markReady(prefix) {
+  try {
+    fs.writeFileSync(path.join(prefix, READY_MARKER), `${FIREBASE_TOOLS_VERSION}\n`)
+  } catch {}
+}
+
+function firebaseCli() {
+  const candidates = [
+    ...[LOCAL_PREFIX, ...LEGACY_PREFIXES].map((prefix) => ({
+      prefix,
+      entry: path.join(prefix, FIREBASE_TOOLS),
+      local: true,
+    })),
+    ...(process.env.APPDATA ? [{ entry: path.join(process.env.APPDATA, "npm", FIREBASE_TOOLS), local: false }] : []),
+  ]
+
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate.entry)) continue
+    if (candidate.local && fs.existsSync(path.join(candidate.prefix, READY_MARKER))) return cliOf(candidate)
+    // Pre-existing installs and interrupted npm runs have no marker: only a CLI that starts counts.
+    if (!cliWorks(candidate.entry)) continue
+    if (candidate.local) markReady(candidate.prefix)
+    return cliOf(candidate)
+  }
+
+  return undefined
+}
+
+function cliOf(candidate) {
+  return { command: process.execPath, args: [candidate.entry] }
+}
+
+function npmCli() {
+  const candidate = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js")
+  return fs.existsSync(candidate) ? candidate : undefined
+}
+
+function configFile() {
+  // Same xdg-basedir resolution firebase-tools' configstore uses, so isolated app profiles stay
+  // isolated from the machine's normal ~/.config sign-in.
+  const configHome = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config")
+  return path.join(configHome, "configstore", "firebase-tools.json")
+}
+
+function signedIn() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(configFile(), "utf8"))
+    const tokens = saved?.tokens
+    return Boolean(saved?.user?.email && (tokens?.refresh_token || tokens?.access_token))
+  } catch {
+    return false
+  }
+}
+
+function needsAuth(message) {
+  process.stderr.write(`MCP_NEEDS_AUTH: ${message}\n`, () => process.exit(1))
+}
+
+// Runs a helper process with output on stderr only: MCP stdout must stay clean for the protocol.
+function run(command, args, timeoutMs) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { env: process.env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true })
+    active = child
+    // CLI output describes the install or sign-in page and status; it must never reach MCP stdout.
+    child.stdout.on("data", (chunk) => process.stderr.write(chunk))
+    child.stderr.on("data", (chunk) => process.stderr.write(chunk))
+    let settled = false
+    const finish = (code, timedOut) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (active === child) active = undefined
+      resolve({ code, timedOut })
+    }
+    const timer = setTimeout(() => {
+      stop(child)
+      finish(null, true)
+    }, timeoutMs)
+    child.on("error", () => finish(null, false))
+    child.on("exit", (code) => finish(code, false))
+  })
+}
+
+async function installFirebase() {
+  const npm = npmCli()
+  if (!npm) return false
+  const target = path.join(LOCAL_PREFIX, FIREBASE_TOOLS)
+  fs.mkdirSync(LOCAL_PREFIX, { recursive: true })
+  try {
+    fs.rmSync(path.join(LOCAL_PREFIX, READY_MARKER), { force: true })
+  } catch {}
+  const result = await run(
+    process.execPath,
+    [
+      npm,
+      "install",
+      "--prefix",
+      LOCAL_PREFIX,
+      "--no-save",
+      "--no-package-lock",
+      "--no-audit",
+      "--no-fund",
+      "--prefer-offline",
+      "--fetch-retries=5",
+      "--fetch-retry-mintimeout=10000",
+      "--fetch-retry-maxtimeout=60000",
+      "--loglevel=error",
+      `firebase-tools@${FIREBASE_TOOLS_VERSION}`,
+    ],
+    INSTALL_TIMEOUT_MS,
+  )
+  if (result.code !== 0 || !fs.existsSync(target) || !cliWorks(target)) return false
+  markReady(LOCAL_PREFIX)
+  return true
+}
+
+async function login(cli) {
+  // --reauth skips the CLI's interactive consent questions without a terminal, --interactive
+  // keeps its localhost browser sign-in instead of the copy-the-code device flow.
+  const result = await run(cli.command, [...cli.args, "login", "--reauth", "--interactive"], LOGIN_TIMEOUT_MS)
+  return result.code === 0 && signedIn()
+}
+
+function serve(cli) {
+  const environment = { ...process.env }
+  delete environment.HADRYCODE_MCP_LOGIN
+  delete environment.HADRYCODE_MCP_AUTH_ATTEMPT
+
+  const child = spawn(cli.command, [...cli.args, "mcp"], {
+    env: environment,
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  })
+  active = child
+  // Messages the host already sent while sign-in was pending are buffered on our stdin and flow to
+  // the server once it is ready.
+  process.stdin.pipe(child.stdin)
+  child.stdout.pipe(process.stdout)
+  child.stderr.pipe(process.stderr)
+  const stopChild = () => stop(child)
+  process.on("SIGTERM", stopChild)
+  process.on("SIGINT", stopChild)
+  child.on("error", (error) => {
+    process.stderr.write(`Failed to start the Firebase MCP server: ${error.message}\n`, () => process.exit(1))
+  })
+  child.on("exit", (code, signal) => {
+    process.exitCode = code ?? (signal ? 1 : 0)
+  })
+}
+
+async function main() {
+  if (!LOGIN_REQUESTED) {
+    if (!signedIn()) return needsAuth("Sign in to Firebase from Connections to use this server.")
+    const cli = firebaseCli()
+    if (!cli) return needsAuth("Sign in to Firebase from Connections to use this server.")
+    return serve(cli)
+  }
+
+  let cli = firebaseCli()
+  if (signedIn() && cli) return serve(cli)
+
+  // From here on the process is either installing the CLI or waiting on the browser sign-in, so a
+  // host stop request must also interrupt the helper process.
+  const cancel = () => {
+    if (active) stop(active)
+    process.exit(1)
+  }
+  process.once("SIGTERM", cancel)
+  process.once("SIGINT", cancel)
+
+  if (!cli) {
+    const installed = await installFirebase()
+    cli = installed ? firebaseCli() : undefined
+    if (!cli) return needsAuth("Could not install the Firebase CLI. Check the network connection and try again.")
+  }
+
+  if (!signedIn()) {
+    const ok = await login(cli)
+    if (!ok) return needsAuth("Firebase sign-in was not completed.")
+  }
+
+  process.off("SIGTERM", cancel)
+  process.off("SIGINT", cancel)
+  serve(cli)
+}
+
+void main()

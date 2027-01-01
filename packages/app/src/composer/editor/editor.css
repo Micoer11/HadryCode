@@ -1,0 +1,407 @@
+[data-component="composer-editor"]:empty::before {
+  content: "\200B";
+}
+
+/* Masks only cover hidden content; they do not reserve space in the toolbar. */
+[data-slot="composer-controls"][data-overflow-start="true"] {
+  --mask-start: 16px;
+}
+
+[data-slot="composer-controls"][data-overflow-end="true"] {
+  --mask-end: 16px;
+}
+
+[data-slot="composer-controls"]:dir(rtl) {
+  --mask-direction: to left;
+}
+
+[data-slot="composer-controls"]:is([data-overflow-start="true"], [data-overflow-end="true"]) {
+  mask-image: linear-gradient(
+    var(--mask-direction, to right),
+    transparent,
+    black var(--mask-start, 0px),
+    black calc(100% - var(--mask-end, 0px)),
+    transparent
+  );
+}
+
+@media (hover: hover) {
+  [data-component="composer"]:not(:hover) .composer-variant-default:not(:focus-visible, [data-expanded]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+[data-color-scheme="dark"] [data-component="composer"][data-dock-border-underlay="true"],
+[data-color-scheme="dark"] [data-component="session-composer-dock"] [data-component="composer"],
+[data-color-scheme="dark"] [data-component="new-session"] [data-component="composer"] {
+  background: var(--v2-background-bg-layer-02);
+}
+
+/* New-session composer: frosted glass so the hero backdrop and its glow read through the frame. */
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-component="composer"],
+[data-color-scheme="dark"] :is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-component="composer"] {
+  border: 1px solid rgba(178, 200, 255, 0.16);
+  background: linear-gradient(180deg, rgba(17, 27, 46, 0.74) 0%, rgba(8, 14, 26, 0.68) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03),
+    0 18px 44px -22px rgba(0, 6, 18, 0.72),
+    0 0 30px -12px rgba(96, 122, 255, 0.22);
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-component="composer"]:focus-within,
+[data-color-scheme="dark"] :is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-component="composer"]:focus-within {
+  border-color: rgb(var(--composer-glow-rgb, 59 130 246) / 0.45);
+  background: linear-gradient(180deg, rgba(20, 32, 54, 0.78) 0%, rgba(9, 16, 30, 0.72) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 1px rgb(var(--composer-glow-rgb, 59 130 246) / 0.58),
+    0 0 0 5px rgb(var(--composer-glow-rgb, 59 130 246) / 0.12),
+    0 14px 40px -14px rgb(var(--composer-glow-rgb, 59 130 246) / 0.45),
+    0 22px 50px -24px rgba(0, 8, 24, 0.7);
+}
+
+/* Start-screen attach button and model badges share the composer's frosted tint. */
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-action="composer-attach"] {
+  color: #e9f1ff;
+  border: 1px solid rgba(190, 210, 255, 0.2);
+  background: linear-gradient(180deg, rgba(32, 48, 78, 0.76) 0%, rgba(14, 23, 42, 0.7) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 20px -10px rgba(0, 8, 24, 0.6);
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-action="composer-attach"]:is(:hover, [data-expanded], [aria-expanded="true"]) {
+  color: #ffffff;
+  border-color: rgba(186, 206, 255, 0.34);
+  background: linear-gradient(180deg, rgba(44, 64, 102, 0.58) 0%, rgba(20, 32, 56, 0.5) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 24px -10px rgba(0, 8, 24, 0.65),
+    0 0 20px -6px rgba(108, 134, 255, 0.4);
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-action="composer-attach"]:focus-visible {
+  border-color: rgba(150, 172, 255, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 0 3px rgba(116, 128, 255, 0.2);
+  outline: none;
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-slot="composer-model-auto"],
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-slot="composer-model-effort"] {
+  color: #edf3ff;
+  background: rgba(172, 196, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(190, 210, 255, 0.14);
+}
+
+/* Start-screen workspace bar: the branch pill takes the night-glass tint instead of the neutral gray capsule. */
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-slot="new-session-branch-pill"] {
+  border: 1px solid rgba(190, 210, 255, 0.18);
+  background: linear-gradient(180deg, rgba(28, 44, 74, 0.74) 0%, rgba(12, 21, 38, 0.68) 100%);
+  color: #b9c7e2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 8px 20px -12px rgba(0, 8, 24, 0.6);
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-slot="new-session-branch-pill"] svg {
+  color: #a9bcdd;
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass])
+  button[data-slot="new-session-branch-pill"]:is(:hover, :focus-visible, [data-expanded]) {
+  border-color: rgba(186, 206, 255, 0.34);
+  background: linear-gradient(180deg, rgba(42, 62, 102, 0.58) 0%, rgba(20, 32, 56, 0.5) 100%);
+  color: #e8f0ff;
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass])
+  button[data-slot="new-session-branch-pill"]:is(:hover, :focus-visible, [data-expanded]) svg {
+  color: #dbe7ff;
+}
+
+/* Composer agent selector (Build/Plan) keeps the soft ghost button; only its ink takes the glass tint. */
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass])
+  [data-component="composer"]
+  button[data-agent-tone] {
+  color: #e8f0ff;
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass])
+  [data-component="composer"]
+  button[data-agent-tone]
+  svg {
+  color: #b9c7e2;
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass])
+  [data-component="composer"]
+  button[data-agent-tone]:is(:hover, [data-expanded], [aria-expanded="true"]) {
+  background: rgba(160, 188, 255, 0.12);
+  color: #ffffff;
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass])
+  [data-component="composer"]
+  button[data-agent-tone]:is(:hover, [data-expanded], [aria-expanded="true"])
+  svg {
+  color: #dbe7ff;
+}
+
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass])
+  [data-component="composer"]
+  button[data-agent-tone]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(116, 128, 255, 0.34);
+}
+
+/* Start-screen project and workspace triggers stay soft/borderless like the classic ghost buttons, only tinted. */
+[data-component="new-session"][data-new-session-theme="glass"] button[data-action="prompt-project"],
+[data-component="new-session"][data-new-session-theme="glass"] button[data-action="prompt-workspace"] {
+  color: #e8f0ff;
+}
+
+[data-component="new-session"][data-new-session-theme="glass"] button[data-action="prompt-project"] span,
+[data-component="new-session"][data-new-session-theme="glass"] button[data-action="prompt-workspace"] span {
+  color: #e8f0ff;
+}
+
+[data-component="new-session"][data-new-session-theme="glass"] button[data-action="prompt-project"] svg,
+[data-component="new-session"][data-new-session-theme="glass"] button[data-action="prompt-workspace"] svg {
+  color: #a9bcdd;
+}
+
+[data-component="new-session"][data-new-session-theme="glass"]
+  button[data-action="prompt-project"]:is(:hover, [data-expanded], [aria-expanded="true"]),
+[data-component="new-session"][data-new-session-theme="glass"]
+  button[data-action="prompt-workspace"]:is(:hover, [data-expanded], [aria-expanded="true"]) {
+  background: rgba(160, 188, 255, 0.12);
+  color: #ffffff;
+}
+
+[data-component="new-session"][data-new-session-theme="glass"]
+  button[data-action="prompt-project"]:is(:hover, [data-expanded], [aria-expanded="true"]) span,
+[data-component="new-session"][data-new-session-theme="glass"]
+  button[data-action="prompt-workspace"]:is(:hover, [data-expanded], [aria-expanded="true"]) span {
+  color: #ffffff;
+}
+
+[data-component="new-session"][data-new-session-theme="glass"]
+  button[data-action="prompt-project"]:is(:hover, [data-expanded], [aria-expanded="true"]) svg,
+[data-component="new-session"][data-new-session-theme="glass"]
+  button[data-action="prompt-workspace"]:is(:hover, [data-expanded], [aria-expanded="true"]) svg {
+  color: #dbe7ff;
+}
+
+[data-component="new-session"][data-new-session-theme="glass"] button[data-action="prompt-project"]:focus-visible,
+[data-component="new-session"][data-new-session-theme="glass"] button[data-action="prompt-workspace"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(116, 128, 255, 0.34);
+}
+
+[data-component="new-session"][data-new-session-theme="glass"] [data-slot="new-session-project-path"] {
+  color: #a7b9d9;
+  text-shadow: 0 1px 10px rgba(4, 9, 18, 0.55);
+}
+
+[data-component="new-session"][data-new-session-theme="glass"] [data-action="new-session-change-folder"] {
+  color: #a9bcdd;
+}
+
+[data-component="new-session"][data-new-session-theme="glass"]
+  [data-action="new-session-change-folder"]:is(:hover, :focus-visible) {
+  background: rgba(160, 188, 255, 0.14);
+  color: #eef4ff;
+}
+
+/* Start-screen popups (attach menu, model picker, suggestions) use the same frosted glass. */
+[data-component="menu-v2-content"][data-new-session-glass]:is([data-menu-glass], [data-slot="model-selector-menu"]),
+:is([data-component="new-session"][data-new-session-theme="glass"], [data-slot="session-chat-panel"][data-chat-glass]) [data-component="composer-suggestions"] {
+  --menu-surface: transparent;
+  --menu-hover: rgba(178, 200, 255, 0.13);
+  --menu-border: rgba(182, 204, 255, 0.2);
+  --menu-edge: rgba(255, 255, 255, 0.2);
+  --v2-overlay-simple-overlay-hover: rgba(178, 200, 255, 0.13);
+  --v2-border-border-muted: rgba(182, 204, 255, 0.14);
+  --v2-background-bg-layer-03: rgba(170, 195, 255, 0.16);
+  --v2-text-text-contrast: #f2f7ff;
+  --v2-text-text-base: #e8f0ff;
+  --v2-text-text-muted: #b9c7e2;
+  --v2-text-text-faint: #94a5c4;
+  --v2-icon-icon-base: #dfe9ff;
+  --v2-icon-icon-faint: #93a4c4;
+  --color-v2-overlay-simple-overlay-hover: rgba(178, 200, 255, 0.13);
+  --color-v2-border-border-muted: rgba(182, 204, 255, 0.14);
+  --color-v2-background-bg-layer-03: rgba(170, 195, 255, 0.16);
+  --color-v2-text-text-contrast: #f2f7ff;
+  --color-v2-text-text-base: #e8f0ff;
+  --color-v2-text-text-muted: #b9c7e2;
+  --color-v2-text-text-faint: #94a5c4;
+  --color-v2-icon-icon-base: #dfe9ff;
+  --color-v2-icon-icon-faint: #93a4c4;
+  border: 1px solid rgba(182, 204, 255, 0.2);
+  background: linear-gradient(180deg, rgba(24, 38, 64, 0.94) 0%, rgba(10, 17, 32, 0.9) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 22px 48px -18px rgba(0, 6, 18, 0.78),
+    0 0 34px -14px rgba(94, 120, 255, 0.34);
+}
+
+/* Free and latest badges in the start-screen model list share the same frosted tint. */
+[data-component="menu-v2-content"][data-new-session-glass] [data-component="tag"] {
+  border-color: rgba(186, 206, 255, 0.22);
+  background: rgba(172, 196, 255, 0.16);
+  color: #e4eeff;
+}
+
+/* Hover cards from the start screen (model details and the model trigger tooltip) match the glass menus. */
+[data-component="tooltip-v2"][data-new-session-glass]:has(> [data-slot="model-tooltip"]),
+[data-color-scheme="light"] [data-component="tooltip-v2"][data-new-session-glass]:has(> [data-slot="model-tooltip"]),
+[data-component="tooltip-v2"][data-new-session-glass]:not(:has(> [data-slot="model-tooltip"])) {
+  border: 1px solid rgba(182, 204, 255, 0.2);
+  background: linear-gradient(180deg, rgba(24, 38, 64, 0.96) 0%, rgba(10, 17, 32, 0.94) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 18px 40px -14px rgba(0, 6, 18, 0.78),
+    0 0 28px -12px rgba(94, 120, 255, 0.34);
+  --v2-text-text-contrast: #f2f7ff;
+  --v2-text-text-base: #e8f0ff;
+  --v2-text-text-muted: #b9c7e2;
+  --v2-text-text-faint: #94a5c4;
+  --v2-icon-icon-base: #dfe9ff;
+  --v2-icon-icon-faint: #93a4c4;
+  --v2-border-border-base: rgba(182, 204, 255, 0.16);
+  --color-v2-text-text-contrast: #f2f7ff;
+  --color-v2-text-text-base: #e8f0ff;
+  --color-v2-text-text-muted: #b9c7e2;
+  --color-v2-text-text-faint: #94a5c4;
+  --color-v2-icon-icon-base: #dfe9ff;
+  --color-v2-icon-icon-faint: #93a4c4;
+  --color-v2-border-border-base: rgba(182, 204, 255, 0.16);
+}
+
+[data-component="tooltip-v2"][data-new-session-glass]:has(> [data-slot="model-tooltip"]) {
+  border-radius: 12px;
+}
+
+[data-component="tooltip-v2"][data-new-session-glass]:not(:has(> [data-slot="model-tooltip"])) {
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+[data-component="tooltip-v2"][data-new-session-glass] [data-slot="model-tooltip-tag"] {
+  background: rgba(172, 196, 255, 0.2);
+  color: #eef4ff;
+}
+
+[data-component="tooltip-v2"][data-new-session-glass] [data-slot="model-tooltip"] .bg-v2-border-border-base {
+  background-color: rgba(182, 204, 255, 0.16);
+}
+
+[data-component="composer-suggestions"] {
+  position: absolute;
+  inset-inline: 0;
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+[data-color-scheme="dark"] [data-component="composer-suggestions"] [data-active] {
+  background: var(--menu-hover);
+}
+
+[data-component="composer-suggestions"] [data-active] {
+  background: var(--menu-hover);
+}
+
+/* Soft glow marks the composer as the focused primary control; its color is a Themes preference. */
+[data-component="composer"] {
+  transition:
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+[data-component="composer"]:focus-within {
+  box-shadow:
+    0 0 0 1px rgb(var(--composer-glow-rgb, 59 130 246) / 0.62),
+    0 0 0 4px rgb(var(--composer-glow-rgb, 59 130 246) / 0.14),
+    0 14px 36px -16px rgb(var(--composer-glow-rgb, 59 130 246) / 0.42);
+}
+
+[data-color-scheme="light"] [data-component="composer"]:focus-within {
+  box-shadow:
+    0 0 0 1px rgb(var(--composer-glow-rgb, 59 130 246) / 0.5),
+    0 0 0 4px rgb(var(--composer-glow-rgb, 59 130 246) / 0.11),
+    0 14px 36px -18px rgb(var(--composer-glow-rgb, 59 130 246) / 0.3);
+}
+
+[data-slot="composer-actions"] > :has(> .composer-dictation) {
+  margin-inline-end: 8px;
+}
+
+.composer-dictation {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+}
+
+.composer-dictation[data-listening="true"] {
+  color: #ff5d5d;
+  background: rgba(255, 93, 93, 0.16);
+}
+
+[data-component="composer-dictation-status"] .dictation-dot {
+  animation: dictation-pulse 1.15s ease-in-out infinite;
+}
+
+[data-component="composer-dictation-status"] .dictation-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+}
+
+[data-component="composer-dictation-status"] .dictation-bars i {
+  display: block;
+  width: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ff5d5d;
+  animation: dictation-bar 0.9s ease-in-out infinite;
+}
+
+[data-component="composer-dictation-status"] .dictation-bars i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+[data-component="composer-dictation-status"] .dictation-bars i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+[data-component="composer-dictation-status"] .dictation-bars i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+
+@keyframes dictation-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes dictation-bar {
+  0%,
+  100% {
+    height: 3px;
+  }
+  50% {
+    height: 11px;
+  }
+}

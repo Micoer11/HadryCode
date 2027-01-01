@@ -1,0 +1,351 @@
+/* Glass chat theme: a blurred, darkened night-lake backdrop with frosted composer, header and controls. */
+[data-slot="session-chat-panel"][data-chat-theme="glass"] {
+  /* Cool glass palette scoped to the chat so timeline cards and bubbles frost over the backdrop. */
+  --v2-background-bg-base: rgba(7, 13, 25, 0.66);
+  --v2-background-bg-deep: rgba(4, 8, 16, 0.72);
+  --v2-background-bg-layer-01: rgba(18, 30, 51, 0.56);
+  --v2-background-bg-layer-02: rgba(27, 42, 69, 0.52);
+  --v2-background-bg-layer-03: rgba(52, 72, 108, 0.5);
+  --v2-background-bg-layer-04: rgba(78, 100, 142, 0.5);
+  --v2-border-border-base: rgba(182, 204, 255, 0.16);
+  --v2-border-border-muted: rgba(182, 204, 255, 0.1);
+  --v2-text-text-contrast: #f4f8ff;
+  --v2-text-text-base: #e8f0ff;
+  --v2-text-text-muted: #b9c7e2;
+  --v2-text-text-faint: #92a4c4;
+  --v2-icon-icon-base: #dfe9ff;
+  --v2-icon-icon-muted: #a9bcdd;
+  --v2-icon-icon-faint: #7f92b3;
+  --color-v2-background-bg-base: rgba(7, 13, 25, 0.66);
+  --color-v2-background-bg-deep: rgba(4, 8, 16, 0.72);
+  --color-v2-background-bg-layer-01: rgba(18, 30, 51, 0.56);
+  --color-v2-background-bg-layer-02: rgba(27, 42, 69, 0.52);
+  --color-v2-background-bg-layer-03: rgba(52, 72, 108, 0.5);
+  --color-v2-background-bg-layer-04: rgba(78, 100, 142, 0.5);
+  --color-v2-border-border-base: rgba(182, 204, 255, 0.16);
+  --color-v2-border-border-muted: rgba(182, 204, 255, 0.1);
+  --color-v2-text-text-contrast: #f4f8ff;
+  --color-v2-text-text-base: #e8f0ff;
+  --color-v2-text-text-muted: #b9c7e2;
+  --color-v2-text-text-faint: #92a4c4;
+  --color-v2-icon-icon-base: #dfe9ff;
+  --color-v2-icon-icon-muted: #a9bcdd;
+  --color-v2-icon-icon-faint: #7f92b3;
+  --text-strong: rgba(238, 244, 255, 0.94);
+  --text-base: rgba(214, 226, 246, 0.86);
+  --text-weak: rgba(178, 196, 224, 0.66);
+  --text-weaker: rgba(178, 196, 224, 0.44);
+}
+
+/* Clear chat theme: the night lake shows through a light blur and airy translucent surfaces. */
+[data-slot="session-chat-panel"][data-chat-theme="clear"] {
+  --v2-background-bg-base: rgba(8, 16, 30, 0.46);
+  --v2-background-bg-deep: rgba(5, 10, 20, 0.54);
+  --v2-background-bg-layer-01: rgba(16, 30, 52, 0.44);
+  --v2-background-bg-layer-02: rgba(24, 40, 68, 0.4);
+  --v2-background-bg-layer-03: rgba(46, 66, 102, 0.42);
+  --v2-background-bg-layer-04: rgba(70, 94, 138, 0.42);
+  --v2-border-border-base: rgba(190, 214, 255, 0.2);
+  --v2-border-border-muted: rgba(190, 214, 255, 0.12);
+  --v2-text-text-contrast: #f6faff;
+  --v2-text-text-base: #ebf2ff;
+  --v2-text-text-muted: #c3d1ea;
+  --v2-text-text-faint: #9db0d0;
+  --v2-icon-icon-base: #e4edff;
+  --v2-icon-icon-muted: #b3c5e3;
+  --v2-icon-icon-faint: #8fa3c6;
+  --color-v2-background-bg-base: rgba(8, 16, 30, 0.46);
+  --color-v2-background-bg-deep: rgba(5, 10, 20, 0.54);
+  --color-v2-background-bg-layer-01: rgba(16, 30, 52, 0.44);
+  --color-v2-background-bg-layer-02: rgba(24, 40, 68, 0.4);
+  --color-v2-background-bg-layer-03: rgba(46, 66, 102, 0.42);
+  --color-v2-background-bg-layer-04: rgba(70, 94, 138, 0.42);
+  --color-v2-border-border-base: rgba(190, 214, 255, 0.2);
+  --color-v2-border-border-muted: rgba(190, 214, 255, 0.12);
+  --color-v2-text-text-contrast: #f6faff;
+  --color-v2-text-text-base: #ebf2ff;
+  --color-v2-text-text-muted: #c3d1ea;
+  --color-v2-text-text-faint: #9db0d0;
+  --color-v2-icon-icon-base: #e4edff;
+  --color-v2-icon-icon-muted: #b3c5e3;
+  --color-v2-icon-icon-faint: #8fa3c6;
+  --text-strong: rgba(242, 247, 255, 0.95);
+  --text-base: rgba(222, 233, 251, 0.88);
+  --text-weak: rgba(190, 208, 236, 0.7);
+  --text-weaker: rgba(190, 208, 236, 0.46);
+}
+
+/* Image chat themes keep their own cool palette and legacy surfaces regardless of the shell theme. */
+:is(
+  [data-slot="session-chat-panel"][data-chat-theme="glass"],
+  [data-slot="session-chat-panel"][data-chat-theme="clear"]) {
+  --v2-background-bg-accent: #3f5fd6;
+  --v2-background-bg-inverse: #eef4ff;
+  --v2-background-bg-contrast: #2a4368;
+  --v2-background-bg-icon-button-contrast: #9db6ff;
+  --v2-background-bg-button-neutral: rgba(220, 232, 255, 0.07);
+  --v2-background-bg-code-path: #132a45;
+  --v2-text-text-inverse: #0b1528;
+  --v2-text-text-accent: #9db6ff;
+  --v2-text-text-accent-hover: #c0d1ff;
+  --v2-text-text-code-accent: #b6c9ff;
+  --v2-text-text-code-path: #d2dfff;
+  --v2-icon-icon-inverse: #0b1528;
+  --v2-icon-icon-contrast: #eef4ff;
+  --v2-icon-icon-accent: #9db6ff;
+  --v2-icon-icon-accent-hover: #c0d1ff;
+  --v2-border-border-strong: rgba(190, 212, 255, 0.32);
+  --v2-border-border-inverse: #dbe7ff;
+  --v2-border-border-focus: #9db6ff;
+  --v2-overlay-simple-overlay-hover: rgba(150, 180, 255, 0.12);
+  --v2-overlay-simple-overlay-pressed: rgba(150, 180, 255, 0.18);
+  --v2-overlay-simple-overlay-contrast-hover: rgba(220, 232, 255, 0.12);
+  --v2-overlay-simple-overlay-contrast-pressed: rgba(220, 232, 255, 0.2);
+  --v2-overlay-simple-overlay-scrim: rgba(3, 7, 16, 0.6);
+  --v2-overlay-simple-tab-active-scrim: #1b2f4f00;
+  --v2-overlay-simple-tab-hover-scrim: #243c6300;
+  --v2-overlay-simple-tab-scrim: #060b1600;
+  --color-v2-background-bg-accent: var(--v2-background-bg-accent);
+  --color-v2-background-bg-inverse: var(--v2-background-bg-inverse);
+  --color-v2-background-bg-contrast: var(--v2-background-bg-contrast);
+  --color-v2-background-bg-icon-button-contrast: var(--v2-background-bg-icon-button-contrast);
+  --color-v2-background-bg-button-neutral: var(--v2-background-bg-button-neutral);
+  --color-v2-background-bg-code-path: var(--v2-background-bg-code-path);
+  --color-v2-text-text-inverse: var(--v2-text-text-inverse);
+  --color-v2-text-text-accent: var(--v2-text-text-accent);
+  --color-v2-text-text-accent-hover: var(--v2-text-text-accent-hover);
+  --color-v2-text-text-code-accent: var(--v2-text-text-code-accent);
+  --color-v2-text-text-code-path: var(--v2-text-text-code-path);
+  --color-v2-icon-icon-inverse: var(--v2-icon-icon-inverse);
+  --color-v2-icon-icon-contrast: var(--v2-icon-icon-contrast);
+  --color-v2-icon-icon-accent: var(--v2-icon-icon-accent);
+  --color-v2-icon-icon-accent-hover: var(--v2-icon-icon-accent-hover);
+  --color-v2-border-border-strong: var(--v2-border-border-strong);
+  --color-v2-border-border-inverse: var(--v2-border-border-inverse);
+  --color-v2-border-border-focus: var(--v2-border-border-focus);
+  --color-v2-overlay-simple-overlay-hover: var(--v2-overlay-simple-overlay-hover);
+  --color-v2-overlay-simple-overlay-pressed: var(--v2-overlay-simple-overlay-pressed);
+  --color-v2-overlay-simple-overlay-contrast-hover: var(--v2-overlay-simple-overlay-contrast-hover);
+  --color-v2-overlay-simple-overlay-contrast-pressed: var(--v2-overlay-simple-overlay-contrast-pressed);
+  --color-v2-overlay-simple-overlay-scrim: var(--v2-overlay-simple-overlay-scrim);
+  --color-v2-overlay-simple-tab-active-scrim: var(--v2-overlay-simple-tab-active-scrim);
+  --color-v2-overlay-simple-tab-hover-scrim: var(--v2-overlay-simple-tab-hover-scrim);
+  --color-v2-overlay-simple-tab-scrim: var(--v2-overlay-simple-tab-scrim);
+  --menu-surface: rgb(40 41 45 / 0.98);
+  --menu-hover: rgb(255 255 255 / 0.07);
+  --menu-border: #33353a;
+  --background-base: rgba(9, 17, 31, 0.64);
+  --background-weak: rgba(18, 30, 51, 0.56);
+  --background-strong: rgba(6, 12, 23, 0.72);
+  --background-stronger: rgba(5, 10, 20, 0.7);
+  --surface-base: rgba(190, 212, 255, 0.06);
+  --surface-base-hover: rgba(190, 212, 255, 0.1);
+  --surface-base-active: rgba(190, 212, 255, 0.14);
+  --surface-raised-base: rgba(190, 212, 255, 0.08);
+  --surface-raised-base-hover: rgba(190, 212, 255, 0.1);
+  --surface-inset-base: rgba(5, 10, 20, 0.42);
+  --surface-float-base: rgba(24, 40, 68, 0.56);
+  --input-base: rgba(24, 40, 66, 0.62);
+  --input-hover: rgba(30, 48, 78, 0.62);
+  --input-active: rgba(46, 68, 104, 0.62);
+  --input-selected: rgba(56, 82, 124, 0.62);
+  --border-base: rgba(182, 204, 255, 0.2);
+  --border-weak-base: rgba(182, 204, 255, 0.14);
+  --border-weaker-base: rgba(182, 204, 255, 0.12);
+  --border-strong-base: rgba(182, 204, 255, 0.32);
+  --border-focus: #9db6ff;
+  --border-selected: #9db6ff;
+  --icon-base: #cfdcf7;
+  --icon-weak-base: #a5b8d9;
+  --icon-strong-base: #f4f8ff;
+  --icon-interactive-base: #9db6ff;
+  --text-interactive-base: #9db6ff;
+  --button-secondary-base: rgba(27, 42, 69, 0.52);
+  --button-secondary-hover: rgba(150, 180, 255, 0.12);
+  --color-background-base: var(--background-base);
+  --color-background-weak: var(--background-weak);
+  --color-background-strong: var(--background-strong);
+  --color-background-stronger: var(--background-stronger);
+  --color-surface-base: var(--surface-base);
+  --color-surface-base-hover: var(--surface-base-hover);
+  --color-surface-base-active: var(--surface-base-active);
+  --color-surface-raised-base: var(--surface-raised-base);
+  --color-surface-raised-base-hover: var(--surface-raised-base-hover);
+  --color-surface-inset-base: var(--surface-inset-base);
+  --color-surface-float-base: var(--surface-float-base);
+  --color-input-base: var(--input-base);
+  --color-input-hover: var(--input-hover);
+  --color-input-active: var(--input-active);
+  --color-input-selected: var(--input-selected);
+  --color-border-base: var(--border-base);
+  --color-border-weak-base: var(--border-weak-base);
+  --color-border-weaker-base: var(--border-weaker-base);
+  --color-border-strong-base: var(--border-strong-base);
+  --color-border-focus: var(--border-focus);
+  --color-border-selected: var(--border-selected);
+  --color-icon-base: var(--icon-base);
+  --color-icon-weak-base: var(--icon-weak-base);
+  --color-icon-strong-base: var(--icon-strong-base);
+  --color-icon-interactive-base: var(--icon-interactive-base);
+  --color-text-base: var(--text-base);
+  --color-text-weak: var(--text-weak);
+  --color-text-weaker: var(--text-weaker);
+  --color-text-strong: var(--text-strong);
+  --color-text-interactive-base: var(--text-interactive-base);
+  --color-button-secondary-base: var(--button-secondary-base);
+  --color-button-secondary-hover: var(--button-secondary-hover);
+}
+
+/* Backdrop container shared by the image chat themes. */
+[data-slot="chat-backdrop"] {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  pointer-events: none;
+  isolation: isolate;
+  background: #070d18;
+}
+
+[data-slot="session-chat-panel"][data-chat-theme="clear"] [data-slot="chat-backdrop"] {
+  background: #0a1628;
+}
+
+/* Glass backdrop: the night lake softened with blur and dimmed ~85% so conversation text stays readable. */
+[data-slot="session-chat-panel"][data-chat-theme="glass"] [data-slot="chat-backdrop-image"] {
+  position: absolute;
+  inset: -6%;
+  background-image: url("/assets/new-session/night-lake.jpg");
+  background-position: center;
+  background-size: cover;
+  filter: blur(18px) saturate(0.95) brightness(0.9);
+  transform: scale(1.04);
+}
+
+[data-slot="session-chat-panel"][data-chat-theme="glass"] [data-slot="chat-backdrop-dim"] {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 58% at 50% 0%, rgba(96, 122, 255, 0.12), transparent 70%),
+    radial-gradient(ellipse 62% 46% at 50% 102%, rgba(96, 122, 255, 0.08), transparent 72%),
+    linear-gradient(
+      to bottom,
+      rgba(4, 8, 16, 0.8) 0%,
+      rgba(4, 8, 16, 0.85) 42%,
+      rgba(3, 6, 13, 0.89) 100%
+    );
+}
+
+/* Clear backdrop: light blur and a thin veil so the lake scene and its lighting stay visible. */
+[data-slot="session-chat-panel"][data-chat-theme="clear"] [data-slot="chat-backdrop-image"] {
+  position: absolute;
+  inset: -4%;
+  background-image: url("/assets/new-session/night-lake.jpg");
+  background-position: center;
+  background-size: cover;
+  filter: blur(6px) saturate(1.06) brightness(1);
+  transform: scale(1.03);
+}
+
+[data-slot="session-chat-panel"][data-chat-theme="clear"] [data-slot="chat-backdrop-dim"] {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 76% 54% at 50% 0%, rgba(104, 136, 255, 0.2), transparent 72%),
+    radial-gradient(ellipse 70% 48% at 50% 102%, rgba(86, 120, 255, 0.12), transparent 74%),
+    radial-gradient(ellipse 96% 90% at 50% 44%, transparent 40%, rgba(4, 9, 18, 0.38) 100%),
+    linear-gradient(
+      to bottom,
+      rgba(6, 12, 24, 0.36) 0%,
+      rgba(6, 12, 24, 0.2) 42%,
+      rgba(4, 9, 17, 0.34) 100%
+    );
+}
+
+/* The panel frame turns transparent so the backdrop shows through; its raised shadow still lifts it. */
+[data-slot="session-chat-panel"]:is([data-chat-theme="glass"], [data-chat-theme="clear"]) [data-slot="session-panel-frame"] {
+  background: transparent;
+}
+
+/* Sticky session header: a frosted night-glass bar instead of the solid dark strip. */
+[data-slot="session-chat-panel"][data-chat-theme="glass"] [data-slot="session-title-header-bar"] {
+  border-bottom: 1px solid rgba(182, 204, 255, 0.1);
+  background: linear-gradient(180deg, rgba(7, 13, 25, 0.84) 0%, rgba(6, 12, 23, 0.6) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+
+[data-slot="session-chat-panel"][data-chat-theme="glass"] [data-slot="session-title-header-fade"] {
+  background: linear-gradient(to bottom, rgba(6, 12, 23, 0.6), transparent);
+}
+
+/* Clear header strip takes the start-screen glass theme palette and transparency. */
+[data-slot="session-chat-panel"][data-chat-theme="clear"] [data-slot="session-title-header-bar"] {
+  border-bottom: 1px solid rgba(178, 200, 255, 0.16);
+  background: linear-gradient(180deg, rgba(17, 27, 46, 0.46) 0%, rgba(8, 14, 26, 0.38) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03),
+    0 12px 30px -24px rgba(0, 6, 18, 0.72),
+    0 0 30px -16px rgba(96, 122, 255, 0.22);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+
+[data-slot="session-chat-panel"][data-chat-theme="clear"] [data-slot="session-title-header-fade"] {
+  background: linear-gradient(to bottom, rgba(8, 14, 26, 0.38), transparent);
+}
+
+/* Composer dock and jump-to-latest control sit directly on the glass backdrop. */
+[data-slot="session-chat-panel"]:is([data-chat-theme="glass"], [data-chat-theme="clear"]) [data-component="session-composer-dock"] {
+  background: transparent;
+}
+
+[data-slot="session-chat-panel"]:is([data-chat-theme="glass"], [data-chat-theme="clear"]) [data-slot="session-jump-latest"] {
+  border: 1px solid rgba(190, 210, 255, 0.2);
+  background: linear-gradient(180deg, rgba(28, 44, 74, 0.68) 0%, rgba(12, 21, 38, 0.6) 100%);
+  color: #e9f1ff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 12px 28px -12px rgba(0, 6, 18, 0.72),
+    0 0 22px -10px rgba(96, 122, 255, 0.35);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
+}
+
+[data-slot="session-chat-panel"]:is([data-chat-theme="glass"], [data-chat-theme="clear"]) [data-slot="session-jump-latest"]:hover {
+  border-color: rgba(186, 206, 255, 0.36);
+  background: linear-gradient(180deg, rgba(44, 64, 102, 0.74) 0%, rgba(20, 32, 56, 0.66) 100%);
+  color: #ffffff;
+}
+
+/* Clear composer: the same glass palette and transparency as the start-screen composer. */
+[data-color-scheme="dark"] [data-slot="session-chat-panel"][data-chat-theme="clear"][data-chat-glass] [data-component="composer"],
+[data-slot="session-chat-panel"][data-chat-theme="clear"][data-chat-glass] [data-component="composer"] {
+  border-color: rgba(178, 200, 255, 0.16);
+  background: linear-gradient(180deg, rgba(17, 27, 46, 0.46) 0%, rgba(8, 14, 26, 0.38) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03),
+    0 18px 44px -22px rgba(0, 6, 18, 0.72),
+    0 0 30px -12px rgba(96, 122, 255, 0.22);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+
+[data-color-scheme="dark"]
+  [data-slot="session-chat-panel"][data-chat-theme="clear"][data-chat-glass]
+  [data-component="composer"]:focus-within,
+[data-slot="session-chat-panel"][data-chat-theme="clear"][data-chat-glass] [data-component="composer"]:focus-within {
+  border-color: rgb(var(--composer-glow-rgb, 59 130 246) / 0.45);
+  background: linear-gradient(180deg, rgba(20, 32, 54, 0.5) 0%, rgba(9, 16, 30, 0.42) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 1px rgb(var(--composer-glow-rgb, 59 130 246) / 0.62),
+    0 0 0 5px rgb(var(--composer-glow-rgb, 59 130 246) / 0.12),
+    0 14px 40px -14px rgb(var(--composer-glow-rgb, 59 130 246) / 0.45),
+    0 22px 50px -24px rgba(0, 8, 24, 0.7);
+}
+

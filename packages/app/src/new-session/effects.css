@@ -1,0 +1,59 @@
+/* Winter and New Year snowfall drifting behind the start-screen content. */
+[data-slot="new-session-snow"] {
+  --snow-drift-x: 0;
+  --snow-drift-y: 0;
+
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* The outer wrapper carries only the pointer nudge, scaled by that flake's own depth. It stays separate
+   from the fall animation so mouse movement never restarts or retimes a dot. */
+[data-slot="new-session-snow-flake"] {
+  position: absolute;
+  top: 0;
+  translate: calc(var(--snow-drift-x) * var(--snow-depth) * 30px)
+    calc(var(--snow-drift-y) * var(--snow-depth) * 18px);
+  transition: translate 420ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  contain: layout style;
+  will-change: translate;
+}
+
+/* Each dot falls on its own composited transform layer with its own duration, delay and wind.
+   The literal transform keyframes are created per dot from effects.tsx so they never read var(). */
+[data-slot="new-session-snow-dot"] {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: #fff;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="new-session-snow"] {
+    display: none;
+  }
+}
+
+/* Snow falls onto the chat bar rim and is drawn by effects.tsx; the canvases stay out of hit testing. */
+[data-slot="composer-snow"],
+[data-slot="composer-snow-pile"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="composer-snow"],
+  [data-slot="composer-snow-pile"] {
+    display: none;
+  }
+}

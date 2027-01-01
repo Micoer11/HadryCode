@@ -1,0 +1,517 @@
+name: build-release
+
+# Builds the Windows and Linux desktop apps and the standalone CLI binaries on
+# GitHub-hosted runners, then publishes a GitHub Release. The CLI is a single
+# compiled binary that embeds its own runtime and needs no Node.js.
+# Nothing is built on a developer machine.
+#
+# Source only lives in this repository. Binaries, node_modules and build output
+# are never committed; they exist only as Release assets.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the leading v (for example 0.1.0)"
+        required: true
+        type: string
+      publish:
+        description: "Create the GitHub Release"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  # SignPath reads the uploaded installer artifact from this workflow run.
+  actions: read
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            version="$INPUT_VERSION"
+            tag="v$version"
+          else
+            tag="$REF_NAME"
+            version="${tag#v}"
+          fi
+          if [ -z "$version" ]; then
+            echo "version is required" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "building $tag ($version)"
+
+  desktop-windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      # Runtime bundled into the desktop app through HADRYCODE_CLI_DIST (the standalone CLI is built in its own jobs).
+      - name: Build bundled runtime
+        working-directory: packages/cli
+        env:
+          HADRYCODE_CHANNEL: latest
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+          # The desktop bundles the baseline x64 runtime (see CLI_BINARIES in packages/desktop/scripts/utils.ts).
+          HADRYCODE_TARGET: windows-x64-baseline
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run build && rm -rf dist/.bun
+      # The packaged app reports `app.getVersion()`, so the desktop package.json carries the release version.
+      - name: Set desktop version
+        working-directory: packages/desktop
+        env:
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          bun -e 'const path = "package.json"; const pkg = await Bun.file(path).json(); pkg.version = process.env.HADRYCODE_VERSION; await Bun.write(path, JSON.stringify(pkg, null, 2) + "\n")'
+          grep -q "\"version\": \"$HADRYCODE_VERSION\"" package.json
+      - name: Build desktop
+        working-directory: packages/desktop
+        env:
+          HADRYCODE_CHANNEL: latest
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+          HADRYCODE_CLI_DIST: ${{ github.workspace }}/packages/cli/dist
+          NODE_OPTIONS: --max-old-space-size=4096
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: bun run build
+      - name: Package desktop
+        working-directory: packages/desktop
+        env:
+          HADRYCODE_CHANNEL: latest
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+          HADRYCODE_CLI_DIST: ${{ github.workspace }}/packages/cli/dist
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # Optional Windows code signing. Either set WIN_CSC_LINK to a base64 PFX (or a URL/file path) and
+          # WIN_CSC_KEY_PASSWORD to its password, or configure SignPath (see .github/SIGNPATH.md). The build
+          # stays unsigned when neither is configured.
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          # GitHub's release-asset host intermittently returns 504 for Electron's
+          # checksum file and for the electron-builder toolsets. The mirror serves the
+          # same assets, and both @electron/get and electron-builder verify the
+          # SHA-256 checksums after downloading.
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+          ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
+        run: bun run package:win
+      - name: List packages
+        working-directory: packages/desktop
+        run: ls -la dist
+      # SignPath signs the installer after Electron Builder finishes, then the
+      # blockmap and latest.yml are rebuilt from the signed file so auto-update
+      # hashes stay correct. The steps are skipped until SignPath is configured;
+      # see .github/SIGNPATH.md for the one-time setup.
+      - name: Upload unsigned installer
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
+        id: upload-unsigned-installer
+        uses: actions/upload-artifact@v5
+        with:
+          name: desktop-windows-unsigned
+          path: packages/desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Sign installer with SignPath
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
+          parameters: |
+            version: "${{ needs.version.outputs.version }}"
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 1800
+          output-artifact-directory: packages/desktop/dist-signed
+      - name: Apply signed installer
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
+        working-directory: packages/desktop
+        env:
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          signed_installer=$(find dist-signed -type f -name 'hadrycode-desktop-windows-*.exe' | head -n 1)
+          test -n "$signed_installer"
+          cp "$signed_installer" "dist/$(basename "$signed_installer")"
+          bun run scripts/write-update-metadata.mjs dist "$HADRYCODE_VERSION"
+      - name: Verify code signature
+        if: vars.SIGNPATH_PROJECT_SLUG != ''
+        shell: pwsh
+        working-directory: packages/desktop
+        run: |
+          $installers = @(Get-ChildItem dist -Filter '*.exe')
+          if ($installers.Count -ne 1) { throw "Expected one installer, found $($installers.Count)" }
+          $signature = Get-AuthenticodeSignature $installers[0].FullName
+          if ($signature.Status -ne 'Valid') { throw "Installer signature is $($signature.Status): $($signature.StatusMessage)" }
+          Write-Host "Signed by: $($signature.SignerCertificate.Subject)"
+      - name: Verify update metadata
+        working-directory: packages/desktop
+        env:
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          test -s dist/latest.yml
+          grep -q "^version: $HADRYCODE_VERSION$" dist/latest.yml
+          ls dist/*.blockmap
+      - name: Upload desktop
+        uses: actions/upload-artifact@v5
+        with:
+          name: desktop-windows
+          path: |
+            packages/desktop/dist/*.exe
+            packages/desktop/dist/*.zip
+            packages/desktop/dist/*.blockmap
+            packages/desktop/dist/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  desktop-linux:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      # fpm drives rpmbuild to produce the .rpm package; GitHub's Ubuntu image does not ship it.
+      - name: Install Linux packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm
+      # Runtime bundled into the desktop app through HADRYCODE_CLI_DIST (the standalone CLI is built in its own jobs).
+      - name: Build bundled runtime
+        working-directory: packages/cli
+        env:
+          HADRYCODE_CHANNEL: latest
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+          # The desktop bundles the baseline x64 runtime (see CLI_BINARIES in packages/desktop/scripts/utils.ts).
+          HADRYCODE_TARGET: linux-x64-baseline
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run build && rm -rf dist/.bun
+      # The packaged app reports `app.getVersion()`, so the desktop package.json carries the release version.
+      - name: Set desktop version
+        working-directory: packages/desktop
+        env:
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          bun -e 'const path = "package.json"; const pkg = await Bun.file(path).json(); pkg.version = process.env.HADRYCODE_VERSION; await Bun.write(path, JSON.stringify(pkg, null, 2) + "\n")'
+          grep -q "\"version\": \"$HADRYCODE_VERSION\"" package.json
+      - name: Build desktop
+        working-directory: packages/desktop
+        env:
+          HADRYCODE_CHANNEL: latest
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+          HADRYCODE_CLI_DIST: ${{ github.workspace }}/packages/cli/dist
+          NODE_OPTIONS: --max-old-space-size=4096
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: bun run build
+      - name: Package desktop
+        working-directory: packages/desktop
+        env:
+          HADRYCODE_CHANNEL: latest
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+          HADRYCODE_CLI_DIST: ${{ github.workspace }}/packages/cli/dist
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # GitHub's release-asset host intermittently returns 504 for Electron's
+          # checksum file and for the electron-builder toolsets. The mirror serves the
+          # same assets, and both @electron/get and electron-builder verify the
+          # SHA-256 checksums after downloading.
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+          ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
+        run: bun run package:linux
+      - name: List packages
+        working-directory: packages/desktop
+        run: ls -la dist
+      - name: Verify update metadata
+        working-directory: packages/desktop
+        env:
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          test -s dist/latest-linux.yml
+          grep -q "^version: $HADRYCODE_VERSION$" dist/latest-linux.yml
+          ls dist/*.AppImage dist/*.deb dist/*.rpm
+      - name: Upload desktop
+        uses: actions/upload-artifact@v5
+        with:
+          name: desktop-linux
+          path: |
+            packages/desktop/dist/*.AppImage
+            packages/desktop/dist/*.deb
+            packages/desktop/dist/*.rpm
+            packages/desktop/dist/latest-linux.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  cli-windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build CLI (Windows x64)
+        working-directory: packages/cli
+        env:
+          HADRYCODE_CHANNEL: latest
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+          HADRYCODE_TARGET: windows-x64-baseline
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run build && rm -rf dist/.bun
+      - name: Prepare CLI asset
+        working-directory: packages/cli
+        run: |
+          mkdir -p release
+          cp dist/cli-windows-x64-baseline/bin/hadrycode.exe release/hadrycode-cli-windows-x64.exe
+          ./release/hadrycode-cli-windows-x64.exe --version
+      - name: Upload CLI (Windows)
+        uses: actions/upload-artifact@v5
+        with:
+          name: cli-windows
+          path: packages/cli/release/hadrycode-cli-windows-x64.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  cli-linux:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64-baseline
+            asset: hadrycode-cli-linux-x64
+          - target: linux-arm64
+            asset: hadrycode-cli-linux-arm64
+          - target: linux-x64-baseline-musl
+            asset: hadrycode-cli-linux-x64-musl
+          - target: linux-arm64-musl
+            asset: hadrycode-cli-linux-arm64-musl
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build CLI (${{ matrix.target }})
+        working-directory: packages/cli
+        env:
+          HADRYCODE_CHANNEL: latest
+          HADRYCODE_VERSION: ${{ needs.version.outputs.version }}
+          HADRYCODE_TARGET: ${{ matrix.target }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun run build && rm -rf dist/.bun
+      - name: Prepare CLI asset
+        working-directory: packages/cli
+        run: |
+          mkdir -p release
+          cp "dist/cli-${{ matrix.target }}/bin/hadrycode" "release/${{ matrix.asset }}"
+          chmod +x "release/${{ matrix.asset }}"
+          test -s "release/${{ matrix.asset }}"
+          # Only the glibc x64 binary can run directly on the Ubuntu (glibc) runner; the musl
+          # and arm64 binaries target other systems and are validated by size and checksum.
+          if [ "${{ matrix.target }}" = "linux-x64-baseline" ]; then
+            "./release/${{ matrix.asset }}" --version
+          fi
+      - name: Upload CLI (${{ matrix.asset }})
+        uses: actions/upload-artifact@v5
+        with:
+          name: cli-linux-${{ matrix.asset }}
+          path: packages/cli/release/${{ matrix.asset }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [version, desktop-windows, desktop-linux, cli-windows, cli-linux]
+    if: ${{ github.event_name == 'push' || inputs.publish }}
+    runs-on: ubuntu-latest
+    env:
+      RELEASES_REPOSITORY: Micoer11/HadryCode
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download desktop (Windows)
+        uses: actions/download-artifact@v5
+        with:
+          name: desktop-windows
+          path: assets
+      - name: Download desktop (Linux)
+        uses: actions/download-artifact@v5
+        with:
+          name: desktop-linux
+          path: assets
+      - name: Download CLI (Windows)
+        uses: actions/download-artifact@v5
+        with:
+          name: cli-windows
+          path: assets
+      - name: Download CLI (Linux)
+        uses: actions/download-artifact@v5
+        with:
+          pattern: cli-linux-*
+          merge-multiple: true
+          path: assets
+      - name: Add CLI installer script
+        run: |
+          cp script/install-cli.sh assets/install-cli.sh
+          chmod +x assets/install-cli.sh assets/hadrycode-cli-linux-*
+      - name: Write version metadata and checksums
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          cd assets
+          ls -la
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+
+          version = os.environ["VERSION"]
+          tag = os.environ["TAG"]
+          # What's New reads this after an update. It stays empty until a release has desktop highlights to show.
+          pathlib.Path("changelog.json").write_text("[]\n")
+
+          digests = {}
+          sizes = {}
+          for path in sorted(pathlib.Path(".").iterdir()):
+              if not path.is_file():
+                  continue
+              data = path.read_bytes()
+              digests[path.name] = hashlib.sha256(data).hexdigest()
+              sizes[path.name] = len(data)
+
+          cli_assets = {
+              "windows-x64": ["hadrycode-cli-windows-x64.exe"],
+              "linux-x64": ["hadrycode-cli-linux-x64", "hadrycode-cli-linux-x64-musl"],
+              "linux-arm64": ["hadrycode-cli-linux-arm64", "hadrycode-cli-linux-arm64-musl"],
+          }
+
+          def platform_files(predicate, cli):
+              return {
+                  name: {"sha256": digests[name], "size": sizes[name]}
+                  for name in sorted(digests)
+                  if name == "changelog.json" or predicate(name) or name in cli
+              }
+
+          manifest = {
+              "version": version,
+              "tag": tag,
+              "repository": os.environ["RELEASES_REPOSITORY"],
+              "platforms": {
+                  "windows-x64": platform_files(
+                      lambda name: name == "latest.yml" or name.endswith((".exe", ".zip", ".blockmap")),
+                      cli_assets["windows-x64"],
+                  ),
+                  "linux-x64": platform_files(
+                      lambda name: name == "latest-linux.yml" or name.endswith((".AppImage", ".deb", ".rpm")),
+                      cli_assets["linux-x64"],
+                  ),
+                  "linux-arm64": platform_files(lambda name: False, cli_assets["linux-arm64"]),
+              },
+          }
+          version_path = pathlib.Path("version.json")
+          version_path.write_text(json.dumps(manifest, indent=2) + "\n")
+          digests["version.json"] = hashlib.sha256(version_path.read_bytes()).hexdigest()
+
+          # A published checksum lets users verify a manual install when the build is not code-signed.
+          sums = "\n".join(f"{digest}  {name}" for name, digest in sorted(digests.items()))
+          pathlib.Path("SHA256SUMS.txt").write_text(sums + "\n")
+          print(json.dumps(manifest, indent=2))
+          print(sums)
+          PY
+      # One release serves both the download links and the update feed: its `version.json`, `latest.yml` and binaries
+      # are exactly what the desktop updater reads from `releases/latest/download`.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+        run: |
+          if [ -n "$CSC_LINK" ] || [ -n "$SIGNPATH_PROJECT_SLUG" ]; then
+            signing="This build is code-signed."
+          else
+            signing="This build is not code-signed, so Windows SmartScreen may warn. Verify the SHA-256 checksum before running the installer."
+          fi
+          cat > notes.md <<EOF
+          HadryCode $VERSION for Windows and Linux, including the standalone HadryCode CLI.
+
+          ${signing}
+
+          SHA-256 checksums: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/SHA256SUMS.txt
+
+          ## CLI (single binary, no Node.js required)
+
+          Install the CLI on Linux from a terminal:
+
+          \`\`\`bash
+          curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/latest/download/install-cli.sh | bash
+          hadrycode --version
+          \`\`\`
+
+          Then start it as a local server when needed:
+
+          \`\`\`bash
+          hadrycode serve --hostname 0.0.0.0 --port 4096
+          \`\`\`
+
+          CLI downloads:
+
+          - Windows x64: \`hadrycode-cli-windows-x64.exe\`
+          - Linux x64 (glibc): \`hadrycode-cli-linux-x64\`
+          - Linux arm64 (glibc): \`hadrycode-cli-linux-arm64\`
+          - Linux x64 (musl / Alpine): \`hadrycode-cli-linux-x64-musl\`
+          - Linux arm64 (musl / Alpine): \`hadrycode-cli-linux-arm64-musl\`
+          - Installer script: \`install-cli.sh\`
+
+          ## Verify downloads
+
+          Verify the Windows installer with:
+          certutil -hashfile hadrycode-desktop-windows-x64.exe SHA256
+
+          Verify the Linux packages with:
+          sha256sum hadrycode-desktop-linux-x86_64.AppImage
+
+          Verify a CLI download with:
+          sha256sum hadrycode-cli-linux-x64
+          EOF
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --latest \
+            --title "HadryCode $VERSION" \
+            --notes-file notes.md \
+            assets/*

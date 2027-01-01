@@ -1,0 +1,377 @@
+﻿import { flatten, resolveTemplate, translator, type Flatten } from "@solid-primitives/i18n"
+import { createEffect, createMemo, createResource, type JSX } from "solid-js"
+import { createStore } from "solid-js/store"
+import { Option, Schema, SchemaGetter } from "effect"
+import { createSimpleContext } from "@hadrycode/ui/context"
+import {
+  I18nProvider,
+  type UiI18n,
+  pluralCategory,
+  type UiI18nPluralLookupKey,
+  type UiI18nPluralKey,
+  type UiPluralCategory,
+} from "@hadrycode/ui/context/i18n"
+import { Persist, persisted } from "@/runtime/persistence/storage"
+import { Persistence } from "@/runtime/persistence/schema"
+import en from "@/runtime/i18n/en"
+import { dict as arExtra } from "@/runtime/i18n/ar-extra"
+import { dict } from "@hadrycode/ui/i18n/en"
+import {
+  createDesktopNativeBundle,
+  DESKTOP_NATIVE_ENGLISH,
+  DESKTOP_NATIVE_LABELS,
+  DESKTOP_NATIVE_LOCALES,
+  DESKTOP_NATIVE_LOCALE_TAGS,
+  type DesktopNativeBundle,
+  type DesktopNativeLocale,
+} from "@/runtime/i18n/desktop-native"
+
+export type Locale = DesktopNativeLocale
+
+export type Direction = "ltr" | "rtl"
+
+/** The user's direction choice: `auto` follows the locale, while `ltr` and `rtl` force a direction. */
+export type DirectionPreference = "auto" | Direction
+
+const RTL_LOCALES: ReadonlySet<Locale> = new Set(["ar", "he", "ur", "pa", "fa", "dv"])
+
+function localeDirection(locale: Locale): Direction {
+  return RTL_LOCALES.has(locale) ? "rtl" : "ltr"
+}
+
+type RawDictionary = typeof en & typeof dict
+
+type Dictionary = Flatten<RawDictionary>
+
+type AppI18nKey = Extract<keyof typeof en, string>
+
+type AppI18nPluralKey = {
+  [Key in AppI18nKey]: Key extends `${infer Base}.other` ? (`${Base}.one` extends AppI18nKey ? Base : never) : never
+}[AppI18nKey]
+
+type PluralKey = AppI18nPluralKey | UiI18nPluralKey
+
+type AppI18nPluralLookupKey = `${AppI18nPluralKey}.${UiPluralCategory}`
+
+type TranslationKey<Key extends Extract<keyof Dictionary, string>> = Key extends
+  | AppI18nPluralLookupKey
+  | UiI18nPluralLookupKey
+  ? never
+  : Key
+
+type Source = { dict: Record<string, string> }
+
+export function richTemplateParts<Value>(template: string, params: Record<string, Value>) {
+  return template
+    .split(/({{\s*[^}]+?\s*}})/g)
+    .filter(Boolean)
+    .map((part) => {
+      const match = part.match(/^{{\s*([^}]+?)\s*}}$/)
+
+      if (!match) return part
+
+      return params[match[1]] ?? ""
+    })
+}
+
+export function localizedListParts<Value>(locale: string, items: readonly Value[]) {
+  return new Intl.ListFormat(locale, { style: "long", type: "conjunction" })
+    .formatToParts(items.map((_, index) => String(index)))
+    .map((part) => (part.type === "element" ? items[Number(part.value)] : part.value))
+}
+
+function cookie(locale: Locale) {
+  return `oc_locale=${encodeURIComponent(locale)}; Path=/; Max-Age=31536000; SameSite=Lax`
+}
+
+// This build ships only Arabic and English, so only those two dictionaries exist.
+const LOCALES: readonly Locale[] = ["ar", "en"]
+
+/** The language a fresh install starts in, and the fallback for a stored locale this build no longer offers. */
+export const defaultLocale: Locale = "en"
+
+const LocaleSchema = Schema.Literals(DESKTOP_NATIVE_LOCALES)
+
+const StoredLocaleSchema = Schema.Struct({
+  locale: Schema.String.pipe(
+    Schema.decodeTo(LocaleSchema, {
+      decode: SchemaGetter.transform(normalizeLocale),
+      encode: SchemaGetter.transform((locale) => locale),
+    }),
+  ),
+})
+
+const StoredDirectionSchema = Schema.Literals(["auto", "ltr", "rtl"])
+
+const StoredLanguageSchema = Schema.Struct({
+  locale: StoredLocaleSchema.fields.locale,
+  direction: Schema.optional(Schema.Unknown),
+})
+
+function parseStoredLanguage(raw: string | null) {
+  if (!raw) return
+
+  const next = Schema.decodeUnknownOption(Schema.fromJsonString(StoredLanguageSchema))(raw)
+
+  if (Option.isNone(next)) return
+
+  const direction = Schema.decodeUnknownOption(StoredDirectionSchema)(next.value.direction)
+
+  return {
+    locale: next.value.locale,
+    direction: Option.isSome(direction) ? direction.value : ("auto" as const),
+  }
+}
+
+const INTL = DESKTOP_NATIVE_LOCALE_TAGS
+
+const base = flatten({ ...en, ...dict })
+
+const dicts = new Map<Locale, Dictionary>([["en", base]])
+
+// SAFETY: the app and UI sources flatten to string-valued leaves in the same `Dictionary` key space as `base`.
+const merge = (app: Promise<Source>, ui: Promise<Source>) =>
+  Promise.all([app, ui]).then(([a, b]) => ({ ...base, ...flatten({ ...a.dict, ...b.dict }) }) as Dictionary)
+
+// SAFETY: `arExtra` only overrides keys already present in the merged Arabic dictionary.
+const loaders: Partial<Record<Exclude<Locale, "en">, () => Promise<Dictionary>>> = {
+  ar: () =>
+    merge(import("@/runtime/i18n/ar"), import("@hadrycode/ui/i18n/ar")).then(
+      (merged) => Object.assign({}, merged, arExtra) as Dictionary,
+    ),
+}
+
+function loadDict(locale: Locale) {
+  const hit = dicts.get(locale)
+
+  if (hit) return Promise.resolve(hit)
+
+  if (locale === "en") return Promise.resolve(base)
+  const load = loaders[locale]
+
+  if (!load) return Promise.resolve(base)
+
+  return load().then((next: Dictionary) => {
+    dicts.set(locale, next)
+
+    return next
+  })
+}
+
+export function loadLocaleDict(locale: Locale) {
+  return loadDict(locale).then(() => undefined)
+}
+
+// English is the default for every install, whatever the system language is.
+function detectLocale(): Locale {
+  return defaultLocale
+}
+
+export function normalizeLocale(value: string): Locale {
+  const locale = Option.getOrElse(Schema.decodeUnknownOption(LocaleSchema)(value), () => defaultLocale)
+
+  return LOCALES.includes(locale) ? locale : defaultLocale
+}
+
+export const languageSchema = Persistence.struct({
+  locale: StoredLocaleSchema.fields.locale,
+  direction: Schema.Literals(["auto", "ltr", "rtl"]),
+})
+
+function readStoredLanguage() {
+  if (typeof localStorage === "undefined") return
+
+  try {
+    return parseStoredLanguage(localStorage.getItem("hadrycode.global.dat:language"))
+  } catch {
+    return
+  }
+}
+
+/** The persisted direction preference, used when seeding a shared locale before the store hydrates. */
+export function storedDirectionPreference(raw: string | null): DirectionPreference {
+  try {
+    return parseStoredLanguage(raw)?.direction ?? "auto"
+  } catch {
+    return "auto"
+  }
+}
+
+function readStoredLocale() {
+  return readStoredLanguage()?.locale
+}
+
+const warm = readStoredLocale() ?? detectLocale()
+
+const initialLocale =
+  warm === "en"
+    ? Promise.resolve(warm)
+    : loadDict(warm).then(
+        () => warm,
+        () => "en" as const,
+      )
+
+export function loadInitialLocale() {
+  return initialLocale
+}
+
+export const { use: useLanguage, provider: LanguageProvider } = createSimpleContext({
+  name: "Language",
+  gate: false,
+  init: (props: { locale?: Locale; onNativeTranslations?: (bundle: DesktopNativeBundle) => void }) => {
+    const stored = readStoredLanguage()
+    const initial = props.locale ?? stored?.locale ?? detectLocale()
+
+    const [store, setStore, _, ready] = persisted(Persist.global("language"), languageSchema, {
+      locale: initial,
+      direction: stored?.direction ?? "auto",
+    })
+
+    const locale = createMemo(() => store.locale)
+    const intl = createMemo(() => INTL[locale()])
+    const [layout, setLayout] = createStore<{ direction: Direction | undefined }>({ direction: undefined })
+    // Automatic direction follows the locale, mirroring the whole interface: sidebar, titlebar,
+    // settings and session surfaces. Brand lockups and code tokens still opt out locally with dir="ltr".
+    // An explicit preference from General settings overrides the locale, while setDirection (extensions
+    // and tests) still takes precedence until it is cleared.
+    const directionPreference = createMemo<DirectionPreference>(() => store.direction)
+
+    const preferredDirection = createMemo<Direction>(() =>
+      store.direction === "auto" ? localeDirection(locale()) : store.direction,
+    )
+
+    const direction = createMemo<Direction>(() => layout.direction ?? preferredDirection())
+
+    // The chrome (titlebar, projects sidebar and the review panel's physical side) keeps the program's
+    // original arrangement in Auto and LTR: LTR titlebar with the sidebar toggle and brand on the left,
+    // projects sidebar on the physical left, review panel on the physical right. Only a forced RTL
+    // direction — the explicit RTL preference or a runtime setDirection("rtl") override — mirrors the
+    // whole interface. Auto with an RTL locale therefore keeps the conversation and the right-hand review
+    // panel contents RTL, with the file tree on the panel's inline end, exactly like the old Arabic layout.
+    const sidebarsMirrored = createMemo(
+      () => direction() === "rtl" && (store.direction === "rtl" || layout.direction === "rtl"),
+    )
+
+    // Kobalte derives popper and menu direction from this locale, so a forced direction keeps the
+    // active locale when it already agrees and otherwise uses a locale with the chosen reading direction.
+    const layoutLocale = createMemo(() => {
+      if (localeDirection(locale()) === direction()) return intl()
+
+      return direction() === "rtl" ? "ar" : "en"
+    })
+
+    const [dictionary] = createResource(locale, loadDict, {
+      initialValue: dicts.get(initial) ?? base,
+    })
+
+    // SAFETY: `Dictionary` flattens exactly the app and UI dictionaries, so every `TranslationKey` resolves to a string.
+    const t = translator(() => dictionary() ?? base, resolveTemplate) as <
+      Key extends Extract<keyof Dictionary, string>,
+    >(
+      key: TranslationKey<Key>,
+      params?: Record<string, string | number | boolean>,
+    ) => string
+
+    const pluralForm = (
+      key: PluralKey,
+      category: UiPluralCategory,
+      params?: Record<string, string | number | boolean>,
+    ) => {
+      // SAFETY: `base` and every loaded dictionary are flattened dictionaries whose leaf values are strings.
+      const current = (dictionary.loading ? base : (dictionary() ?? base)) as Record<string, string>
+      const candidate = `${key}.${category}`
+      const fallback = `${key}.other`
+
+      return resolveTemplate(current[candidate] ?? current[fallback] ?? fallback, params)
+    }
+
+    const plural = (key: PluralKey, count: number, params?: Record<string, string | number | boolean>) =>
+      pluralForm(key, pluralCategory(intl(), count), { ...params, count })
+
+    const tDynamic = <Key extends Extract<keyof Dictionary, string>>(
+      key: TranslationKey<Key>,
+      source: string,
+      params?: Record<string, string | number | boolean>,
+    ) => (intl().toLowerCase().split("-")[0] === "en" ? resolveTemplate(source, params) : t(key, params))
+
+    const rich = <Key extends Extract<keyof Dictionary, string>>(
+      key: TranslationKey<Key>,
+      params: Record<string, JSX.Element>,
+    ) => {
+      // SAFETY: `base` and every loaded dictionary are flattened dictionaries whose leaf values are strings.
+      const current = (dictionary.loading ? base : (dictionary() ?? base)) as Record<string, string>
+
+      return richTemplateParts(current[key] ?? key, params)
+    }
+
+    const list = (items: readonly JSX.Element[]) => localizedListParts(intl(), items)
+
+    const label = (value: Locale) => DESKTOP_NATIVE_LABELS[value]
+
+    createEffect(() => {
+      if (typeof document === "undefined") return
+      const value = locale()
+      document.documentElement.lang = intl()
+      document.documentElement.dir = direction()
+      document.cookie = cookie(value)
+    })
+
+    createEffect(() => {
+      if (!props.onNativeTranslations || dictionary.loading) return
+      const current = dictionary()
+
+      if (!current) return
+      props.onNativeTranslations(
+        createDesktopNativeBundle(locale(), (key) => current[key] ?? DESKTOP_NATIVE_ENGLISH[key]),
+      )
+    })
+
+    return {
+      ready,
+      locale,
+      intl,
+      direction,
+      directionPreference,
+      sidebarsMirrored,
+      layoutLocale,
+      locales: LOCALES,
+      label,
+      t,
+      tDynamic,
+      plural,
+      pluralForm,
+      rich,
+      list,
+      setLocale(next: Locale) {
+        setStore("locale", normalizeLocale(next))
+      },
+      setDirection(next: Direction) {
+        setLayout("direction", next === preferredDirection() ? undefined : next)
+      },
+      setDirectionPreference(next: DirectionPreference) {
+        // A direction picked in General settings replaces any runtime override from extensions or tests.
+        setLayout("direction", undefined)
+        setStore("direction", next === "rtl" || next === "ltr" ? next : "auto")
+      },
+    }
+  },
+})
+
+export function UiI18nBridge(props: { children?: JSX.Element }) {
+  const language = useLanguage()
+
+  // SAFETY: `language.t` resolves the same merged app and UI dictionary keys that `UiI18n` expects.
+  return (
+    <I18nProvider
+      value={{
+        locale: language.intl,
+        layoutLocale: language.layoutLocale,
+        t: language.t as UiI18n["t"],
+        plural: language.plural,
+        pluralForm: language.pluralForm,
+      }}
+    >
+      {props.children}
+    </I18nProvider>
+  )
+}

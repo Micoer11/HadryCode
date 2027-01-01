@@ -1,0 +1,25 @@
+export default {
+  "tab.title": "Review",
+  "tab.count.one": "{{count}} file changed",
+  "tab.count.other": "{{count}} files changed",
+  "mobile.title.one": "Change",
+  "mobile.title.other": "Changes",
+  "empty.git": "No uncommitted changes yet",
+  "empty.branch": "No branch changes yet",
+  "git.title": "Create a Git repository",
+  "git.description": "Track, review, and undo changes in this project",
+  loadingChanges: "Loading changes…",
+  noChanges: "No changes",
+  "settings.wrapLines.title": "Wrap lines",
+  "settings.wrapLines.description": "Wrap long lines in mobile diffs instead of scrolling horizontally",
+  "revert.file": "Revert file",
+  "revert.all": "Revert all changes",
+  "revert.title": "Revert changes?",
+  "revert.fileDescription":
+    'Restore "{{file}}" to its last committed state? Its uncommitted changes will be discarded.',
+  "revert.allDescription":
+    "Restore all changed files ({{count}}) to their last committed state? Their uncommitted changes will be discarded.",
+  "revert.confirm": "Revert",
+  "revert.done": "Changes reverted",
+  "revert.failed": "Could not revert changes",
+}

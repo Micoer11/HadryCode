@@ -1,0 +1,614 @@
+import { expect, test, type Page } from "@playwright/test"
+import type { HadryCodeEvent, SessionMessageInfo } from "@hadrycode/client/promise"
+import {
+  NO_PROVIDER,
+  REMOTE_SERVER,
+  SERVER,
+  expectPath,
+  holdRoute,
+  project,
+  seed,
+  session,
+  sessionHref,
+} from "../utils/app"
+import { mockServers } from "../utils/mock-server"
+import { fixture, mockStressTimeline } from "../utils/session-fixture"
+import {
+  fileNode,
+  mockWorkspace,
+  openSession,
+  sidebarProjectsStorage,
+  sidebarSessionRow,
+} from "../utils/workspace"
+import { expectSessionTitle } from "../utils/waits"
+
+const a = { id: "ses_tab_a", title: "Tab A session" }
+
+const b = { id: "ses_tab_b", title: "Tab B session" }
+
+const c = { id: "ses_tab_c", title: "Tab C session" }
+
+test.use({ serviceWorkers: "block" })
+
+test.describe("mobile drawer", () => {
+  test.use({ hasTouch: true })
+
+  test("mobile drawer exposes close controls and navigates between tabs", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 720 })
+    await mockWorkspace(page, {
+      name: "Tabs",
+      sessions: [a, b, c],
+      sessionPermissions: {
+        [b.id]: [
+          {
+            id: "permission-mobile-b",
+            sessionID: b.id,
+            action: "shell",
+            resources: ["git status"],
+            metadata: {},
+            save: [],
+          },
+        ],
+      },
+      seed: {
+        storage: sidebarProjectsStorage(["C:/HadryCode/Tabs"]),
+        settings: { permissions: { mode: "ask", modeProjects: {} } },
+      },
+    })
+    await page.goto(sessionHref(a.id))
+    await page.locator("html").evaluate((element) => element.setAttribute("dir", "rtl"))
+    await page.getByRole("button", { name: "Tabs", exact: true }).click()
+
+    const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
+    const dialog = page.getByRole("dialog", { name: "Tabs", exact: true })
+    const tabA = drawer.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(a.id)}"])`)
+    const tabB = drawer.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(b.id)}"])`)
+    const tabC = drawer.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(c.id)}"])`)
+    await expect(tabA).toHaveAttribute("data-active", "true")
+    await expect(tabA.locator('[data-slot="tab-close"]')).toBeVisible()
+    await expect(tabB.locator('[data-slot="tab-close"]')).toBeVisible()
+    await expect(tabB.locator('[data-slot="tab-unread-dot"]')).toBeVisible()
+    await expect(tabB.locator('[data-slot="tab-unread-slot"]')).toHaveCSS("width", "20px")
+    await expect(tabB.locator('[data-slot="tab-unread-slot"]')).toHaveCSS("height", "20px")
+    await expect
+      .poll(() =>
+        tabB.evaluate((element) => {
+          const dot = element.querySelector('[data-slot="tab-unread-slot"]')!.getBoundingClientRect()
+          const close = element.querySelector('[data-slot="tab-close"]')!.getBoundingClientRect()
+
+          return dot.right <= close.left || dot.left >= close.right
+        }),
+      )
+      .toBe(true)
+    await expect(tabB.locator('[data-slot="tab-avatar-unread-dot"]')).toBeHidden()
+    await expect(tabB.getByRole("button", { name: "Close tab", exact: true })).toHaveCSS("opacity", "1")
+    await expect(page.locator('[data-slot="vertical-tabs-sidebar"]')).toHaveCount(0)
+
+    await tabC.getByRole("button", { name: "Close tab", exact: true }).click()
+    await expect(tabC).toHaveCount(0)
+    await expectPath(page, sessionHref(a.id))
+
+    await tabB.locator(`a[href="${sessionHref(b.id)}"]`).click()
+
+    await expectPath(page, sessionHref(b.id))
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole("button", { name: "Tabs", exact: true }).click()
+    const activeB = drawer.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(b.id)}"])`)
+    await expect(activeB).toHaveAttribute("data-active", "true")
+    await expect(activeB.locator('[data-slot="tab-unread-dot"]')).toHaveCount(0)
+    await expect(activeB.locator('[data-slot="tab-unread-slot"]')).toHaveCount(0)
+    await expect(activeB.locator('[data-slot="tab-avatar-unread-dot"]')).toBeHidden()
+    await expect(drawer.locator("[data-titlebar-tab-slot]")).toHaveCount(2)
+
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const rowB = sidebarSessionRow(page, b.title)
+    await expect(rowB).toBeVisible()
+    await expect(rowB).toHaveAttribute("data-active", "true")
+    await expect(page.locator('[data-slot="titlebar-tabs"]')).toHaveCount(0)
+  })
+})
+
+test("a tab does not reopen its title editor while a rename is saving", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 })
+  await mockWorkspace(page, { name: "Tabs", sessions: [a, b] })
+  await page.goto(sessionHref(a.id))
+  await page.getByRole("button", { name: "Tabs", exact: true }).click()
+  const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
+  const title = drawer.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(a.id)}"]) [data-slot="tab-title"]`)
+  const editor = drawer.locator('[data-slot="tab-title"][contenteditable="plaintext-only"]')
+  await expect(title).toHaveText(a.title)
+  const save = await holdRoute(page, (url) => url.pathname === `/api/session/${a.id}`, { method: "PATCH" })
+
+  await title.dblclick()
+  await expect(editor).toBeFocused()
+  await editor.fill("Renamed tab")
+  await editor.press("Enter")
+  expect((await save.arrived).postDataJSON()).toEqual({ title: "Renamed tab" })
+  await expect(editor).toHaveCount(0)
+  await title.dblclick()
+  await expect(editor).toHaveCount(0)
+
+  // The context menu's Rename item is enabled again once the save settles.
+  save.release()
+  await title.click({ button: "right" })
+  await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeEnabled()
+  await page.keyboard.press("Escape")
+  await title.dblclick()
+  await expect(editor).toBeFocused()
+})
+
+test("keyboard shortcuts cycle open tabs in tab order", async ({ page }) => {
+  await mockWorkspace(page, { name: "Tabs", sessions: [a, b, c], seed: { tabs: [a.id, c.id, b.id] } })
+  await page.goto(sessionHref(a.id))
+  await expectPath(page, sessionHref(a.id))
+
+  await page.keyboard.press("Control+Alt+ArrowRight")
+  await expectPath(page, sessionHref(c.id))
+
+  await page.keyboard.press("Control+Alt+ArrowRight")
+  await expectPath(page, sessionHref(b.id))
+
+  await page.keyboard.press("Control+Alt+ArrowRight")
+  await expectPath(page, sessionHref(a.id))
+
+  await page.keyboard.press("Control+Alt+ArrowLeft")
+  await expectPath(page, sessionHref(b.id))
+})
+
+test("option arrows move to the previous or next sidebar session", async ({ page }) => {
+  await mockWorkspace(page, {
+    name: "Tabs",
+    sessions: [a, b, c],
+    seed: { storage: sidebarProjectsStorage(["C:/HadryCode/Tabs"]) },
+  })
+  await page.goto(sessionHref(a.id))
+  await expectPath(page, sessionHref(a.id))
+  await expect(sidebarSessionRow(page, a.title)).toHaveAttribute("data-active", "true")
+
+  await page.keyboard.press("Alt+ArrowDown")
+  await expectPath(page, sessionHref(b.id))
+  await expect(sidebarSessionRow(page, b.title)).toHaveAttribute("data-active", "true")
+
+  await page.keyboard.press("Alt+ArrowUp")
+  await expectPath(page, sessionHref(a.id))
+
+  await page.keyboard.press("Alt+ArrowUp")
+  await expectPath(page, sessionHref(c.id))
+  await expect(sidebarSessionRow(page, c.title)).toHaveAttribute("data-active", "true")
+})
+
+test("inactive tabs stay busy while work waits in their inbox, and pulse on a new prompt, as in the TUI", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 720 })
+
+  const workspace = await openSession(page, {
+    name: "TabInbox",
+    sessions: [a, b, c],
+    inbox: [
+      {
+        id: "inb_tab_b",
+        sessionID: b.id,
+        time: { created: 1 },
+        type: "user",
+        payload: { text: "Queued follow-up" },
+        delivery: "queue",
+      },
+      // Parked synthetic context, such as a user shell's output, waits without work.
+      {
+        id: "inb_tab_c",
+        sessionID: c.id,
+        time: { created: 1 },
+        type: "synthetic",
+        payload: { text: "Shell output", description: "Shell finished" },
+        delivery: "steer",
+      },
+    ],
+  })
+
+  await page.getByRole("button", { name: "Tabs", exact: true }).click()
+  const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
+  const tab = (id: string) => drawer.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(id)}"])`)
+  const progress = '[data-component="session-progress-indicator-v2"]'
+
+  await expect(tab(b.id).locator(progress)).toBeVisible()
+  await expect(tab(c.id).locator("[data-titlebar-tab-title]")).toHaveText(c.title)
+  await expect(tab(c.id).locator(progress)).toHaveCount(0)
+  await expect(tab(c.id).locator('[data-slot="tab-prompt-pulse"]')).toHaveCount(0)
+  // The pulse lasts one animation, so record that it appeared rather than racing its removal.
+  await tab(c.id).evaluate((element) => {
+    const observer = new MutationObserver(() => {
+      if (!element.querySelector('[data-slot="tab-prompt-pulse"]')) return
+      element.setAttribute("data-test-pulsed", "")
+      observer.disconnect()
+    })
+
+    observer.observe(element, { childList: true, subtree: true })
+  })
+
+  await workspace.push([
+    {
+      id: "evt_tab_c_prompt",
+      created: 2,
+      type: "session.inbox.enqueued",
+      durable: { aggregateID: c.id, seq: 1, version: 1 },
+      data: {
+        sessionID: c.id,
+        inboxID: "inb_tab_c_prompt",
+        item: { type: "user", payload: { text: "Another client's prompt" }, delivery: "queue" },
+      },
+    } satisfies Extract<HadryCodeEvent, { type: "session.inbox.enqueued" }>,
+  ])
+
+  await expect(tab(c.id)).toHaveAttribute("data-test-pulsed", "")
+  await expect(tab(c.id).locator('[data-slot="tab-prompt-pulse"]')).toHaveCount(0)
+  await expect(tab(c.id).locator(progress)).toBeVisible()
+  await expect(tab(a.id).locator('[data-slot="tab-prompt-pulse"]')).toHaveCount(0)
+})
+
+test("selecting a session with waiting work waits for its transcript instead of showing only the inbox", async ({
+  page,
+}) => {
+  await openSession(page, {
+    name: "TabInboxTranscript",
+    sessions: [a, b],
+    pageMessages: (id) => ({
+      items:
+        id === b.id ? [{ id: "msg_tab_b_history", type: "user", text: "Earlier prompt", time: { created: 1 } }] : [],
+    }),
+    inbox: [
+      {
+        id: "inb_tab_b_steer",
+        sessionID: b.id,
+        time: { created: 2 },
+        type: "user",
+        payload: { text: "Pending steer" },
+        delivery: "steer",
+      },
+    ],
+    seed: { storage: sidebarProjectsStorage(["C:/HadryCode/TabInboxTranscript"]) },
+  })
+  const rowB = sidebarSessionRow(page, b.title)
+  await expect(rowB).toBeVisible()
+  const transcript = await holdRoute(page, (url) => url.pathname === `/api/session/${b.id}/message`)
+  await rowB.click()
+  await transcript.arrived
+  await expect(page.locator("[data-timeline-virtual-content]")).toHaveCount(0)
+
+  transcript.release()
+  await expect(page.locator('[data-timeline-row="UserMessage"][data-message-id="msg_tab_b_history"]')).toContainText(
+    "Earlier prompt",
+  )
+  await expect(page.locator('[data-timeline-row="UserMessage"][data-message-id="inb_tab_b_steer"]')).toContainText(
+    "Pending steer",
+  )
+})
+
+test("inactive tabs load attention and inbox, but read the transcript only on selection", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 })
+  const reads: string[] = []
+  const mutations: string[] = []
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname.startsWith("/api/") && !response.ok())
+      errors.push(`HTTP ${response.status()}: ${response.url()}`)
+  })
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname
+
+    if (!path.startsWith("/api/")) return
+
+    if (request.method() === "GET") reads.push(path)
+
+    if (request.method() === "DELETE" || /\/(interrupt|prompt)$/.test(path)) mutations.push(path)
+  })
+  const state = { text: "Original fixture answer" }
+  await mockStressTimeline(page, {
+    pageMessages: (id) => ({
+      items: [
+        { id: `msg_${id}_user`, type: "user", text: "Review the renderer change", time: { created: 1 } },
+        {
+          id: `msg_${id}_assistant`,
+          type: "assistant",
+          agent: "build",
+          model: { id: "claude-opus-4-6", providerID: "opencode" },
+          content: [{ type: "text", text: state.text }],
+          time: { created: 2, completed: 3 },
+        },
+      ],
+    }),
+  })
+  await seed(page, {
+    projects: { local: [{ worktree: fixture.directory, expanded: true }] },
+    lastProject: { local: fixture.directory },
+    tabs: [fixture.sourceID, fixture.targetID, fixture.childID],
+  })
+
+  const attention = Promise.all(
+    [fixture.targetID, fixture.childID].flatMap((id) =>
+      ["permission", "form", "inbox"].map((kind) =>
+        page.waitForResponse((response) => new URL(response.url()).pathname === `/api/session/${id}/${kind}`),
+      ),
+    ),
+  )
+
+  await page.goto(sessionHref(fixture.sourceID))
+  await expectSessionTitle(page, fixture.expected.sourceTitle)
+  await expect(page.locator(`[data-timeline-part-id="msg_${fixture.sourceID}_assistant:text:0"]`)).toContainText(
+    state.text,
+  )
+  await attention
+  await page.getByRole("button", { name: "Tabs", exact: true }).click()
+
+  const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
+  const child = drawer.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(fixture.childID)}"])`)
+  await expect(child).toBeVisible()
+  await child.getByRole("button", { name: "Close tab", exact: true }).click()
+  await expect(child).toHaveCount(0)
+  await expectPath(page, sessionHref(fixture.sourceID))
+
+  state.text = "Latest fixture answer after tab restoration"
+  await drawer.locator(`[data-titlebar-tab-link][href="${sessionHref(fixture.targetID)}"]`).click()
+  await expectSessionTitle(page, fixture.expected.targetTitle)
+  await expect(page.locator(`[data-timeline-part-id="msg_${fixture.targetID}_assistant:text:0"]`)).toContainText(
+    state.text,
+  )
+
+  // Every tab reads its inbox once, since waiting work keeps a tab busy; selection reuses that read.
+  for (const id of [fixture.sourceID, fixture.targetID, fixture.childID])
+    expect(reads.filter((path) => path === `/api/session/${id}/inbox`)).toHaveLength(1)
+
+  for (const id of [fixture.sourceID, fixture.targetID])
+    expect(reads.filter((path) => path === `/api/session/${id}/message`)).toHaveLength(1)
+
+  expect(reads.filter((path) => path === `/api/session/${fixture.childID}/message`)).toEqual([])
+  expect(mutations).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test("five loaded workspace sessions stay rendered and reactive through repeated switches", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  const sessions = Array.from({ length: 5 }, (_, index) => ({
+    ...fixture.sessions[0]!,
+    id: `ses_workspace_cycle_${index}`,
+    directory: `${fixture.directory}/worktree-${index}`,
+    title: `Workspace session ${index}`,
+  }))
+
+  const mock = await mockStressTimeline(page, {
+    sessions,
+    pageMessages: (id) => ({
+      items: [
+        { id: `msg_user_${id}`, type: "user", text: `Prompt for ${id}`, time: { created: 1 } },
+        {
+          id: `msg_assistant_${id}`,
+          type: "assistant",
+          agent: "build",
+          model: { id: "claude-opus-4-6", providerID: "opencode" },
+          time: { created: 2, completed: 3 },
+          content: [{ type: "text", text: `Answer for ${id}` }],
+        },
+      ] satisfies SessionMessageInfo[],
+    }),
+  })
+
+  // Each worktree session resolves to its own location in the shared project (the mock echoes the requested one).
+  await seed(page, {
+    projects: { local: [{ worktree: fixture.directory, expanded: true }] },
+    tabs: sessions.map((item) => item.id),
+    storage: sidebarProjectsStorage([fixture.directory]),
+  })
+  await page.goto(sessionHref(sessions[0]!.id))
+  await expect(page.getByText(`Answer for ${sessions[0]!.id}`, { exact: true })).toBeVisible()
+
+  for (const item of [...sessions.slice(1), ...sessions, ...sessions.toReversed()]) {
+    await sidebarSessionRow(page, item.title).click()
+    await expect(page.locator(`[data-timeline-part-id="msg_assistant_${item.id}:text:0"]`)).toBeVisible()
+    await expect(page.locator("[data-timeline-virtual-content]")).toHaveCSS("visibility", "visible")
+  }
+
+  const active = sessions[0]!
+  await mock.push([
+    {
+      id: "evt_workspace_cycle_update",
+      created: 4,
+      type: "session.text.ended",
+      location: { directory: active.directory },
+      durable: { aggregateID: active.id, seq: 0, version: 1 },
+      data: {
+        sessionID: active.id,
+        assistantMessageID: `msg_assistant_${active.id}`,
+        ordinal: 0,
+        text: "Still receiving updates",
+      },
+    },
+  ])
+  await expect(page.getByText("Still receiving updates", { exact: true })).toBeVisible()
+})
+
+test("each session shows its own file tab after a switch to a session in another folder", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const directory = "C:/HadryCode/FolderSwitch"
+  const alpha = { id: "ses_folderswitch_alpha", title: "Folder switch alpha" }
+  const beta = { id: "ses_folderswitch_beta", title: "Folder switch beta" }
+  const other = { id: "ses_folderswitch_other", title: "Folder switch other", directory: "C:/HadryCode/FolderOther" }
+  await openSession(page, {
+    name: "FolderSwitch",
+    sessions: [alpha, beta, other],
+    fileList: (path) => (path ? [] : ["greet.ts", "guide.md", "notes.txt"].map((file) => fileNode(directory, file))),
+    fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
+    seed: {
+      panes: Object.fromEntries([alpha, beta, other].map((item) => [item.id, { review: true }])),
+      storage: sidebarProjectsStorage([directory, "C:/HadryCode/FolderOther"]),
+    },
+  })
+  const panel = page.locator("#review-panel")
+
+  const shows = async (file: string) => {
+    await expect(panel.getByRole("tab", { name: file, exact: true })).toHaveAttribute("aria-selected", "true")
+    await expect(panel.getByText(`contents:${file}`, { exact: true })).toBeVisible()
+  }
+
+  const visit = async (target: { id: string; title: string }) => {
+    await sidebarSessionRow(page, target.title).click()
+    await expectSessionTitle(page, target.title)
+  }
+
+  const open = async (file: string) => {
+    await panel.getByRole("button", { name: "Open file" }).click()
+    await panel.getByRole("button", { name: file, exact: true }).click()
+    await shows(file)
+  }
+
+  await open("greet.ts")
+  await visit(other)
+  await open("notes.txt")
+  await visit(beta)
+  await open("guide.md")
+
+  // The session screen stays mounted while the route moves between folders, and each tab reads its own folder.
+  for (const [target, file] of [
+    [alpha, "greet.ts"],
+    [other, "notes.txt"],
+    [beta, "guide.md"],
+    [other, "notes.txt"],
+    [alpha, "greet.ts"],
+  ] as const) {
+    await visit(target)
+    await shows(file)
+  }
+})
+
+test("tab shortcuts cycle side-panel tabs when the side panel is focused with multiple tabs", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const directory = "C:/HadryCode/SidePanelTabs"
+  const alpha = { id: "ses_side_tabs_alpha", title: "Side tabs alpha" }
+  const beta = { id: "ses_side_tabs_beta", title: "Side tabs beta" }
+  await openSession(page, {
+    name: "SidePanelTabs",
+    sessions: [alpha, beta],
+    fileList: (path) => (path ? [] : ["README.md"].map((file) => fileNode(directory, file))),
+    fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
+    seed: { panes: { [alpha.id]: { review: true }, [beta.id]: { review: true } } },
+  })
+
+  const panel = page.locator("#review-panel")
+  const reviewTab = panel.getByRole("tab", { name: "Review", exact: true })
+  const fileTab = panel.getByRole("tab", { name: "README.md", exact: true })
+  const composer = page.getByRole("textbox", { name: "Prompt", exact: true })
+
+  await panel.getByRole("button", { name: "Open file" }).click()
+  await panel.getByRole("button", { name: "README.md", exact: true }).click()
+  await expect(fileTab).toHaveAttribute("aria-selected", "true")
+  await expect(panel.getByText("contents:README.md", { exact: true })).toBeVisible()
+
+  // Focus outside the side panel still cycles session tabs even when multiple side-panel tabs are open.
+  await composer.click()
+  await page.keyboard.press("Control+Tab")
+  await expectPath(page, sessionHref(beta.id))
+  await page.keyboard.press("ControlOrMeta+Alt+ArrowLeft")
+  await expectPath(page, sessionHref(alpha.id))
+  await expect(fileTab).toHaveAttribute("aria-selected", "true")
+
+  // Focus inside the side panel cycles the drawn side-panel tabs and keeps focus inside the side panel.
+  await panel.getByText("contents:README.md", { exact: true }).click()
+  await page.keyboard.press("Control+Tab")
+  await expect(reviewTab).toHaveAttribute("aria-selected", "true")
+  await expectPath(page, sessionHref(alpha.id))
+
+  await page.keyboard.press("Control+Tab")
+  await expect(fileTab).toHaveAttribute("aria-selected", "true")
+  await expectPath(page, sessionHref(alpha.id))
+
+  await page.keyboard.press("Control+Shift+Tab")
+  await expect(reviewTab).toHaveAttribute("aria-selected", "true")
+  await expectPath(page, sessionHref(alpha.id))
+
+  await page.keyboard.press("ControlOrMeta+Alt+ArrowRight")
+  await expect(fileTab).toHaveAttribute("aria-selected", "true")
+  await expectPath(page, sessionHref(alpha.id))
+
+  await page.keyboard.press("ControlOrMeta+Alt+ArrowLeft")
+  await expect(reviewTab).toHaveAttribute("aria-selected", "true")
+  await expectPath(page, sessionHref(alpha.id))
+
+  // Once only one side-panel tab remains, the shortcut returns to cycling session tabs.
+  await page.keyboard.press("Control+Tab")
+  await expect(fileTab).toHaveAttribute("aria-selected", "true")
+  await page.keyboard.press("ControlOrMeta+w")
+  await expect(fileTab).toHaveCount(0)
+  await expect(reviewTab).toHaveAttribute("aria-selected", "true")
+  await reviewTab.click()
+  await page.keyboard.press("Control+Tab")
+  await expectPath(page, sessionHref(beta.id))
+})
+
+// Windows has no native menu bar: the titlebar menu owns Paste, which only the desktop edit action can perform.
+test("the Windows titlebar menu pastes through the desktop edit action", async ({ page }) => {
+  await mockWorkspace(page, { name: "WindowsMenu", sessions: [] })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await page.getByRole("button", { name: "HadryCode menu", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+  const paste = page.getByRole("menuitem", { name: /^Paste/ })
+  await expect(paste).toHaveText("PasteCtrl+V")
+  await paste.click()
+  await expect(page.getByRole("status", { name: "Desktop menu actions" })).toHaveText("edit.paste")
+})
+
+test("closing the active server's last tab opens the remaining server tab", async ({ page }) => {
+  const sessionA = session({ id: "ses_server_a", directory: "C:/server-a", title: "Server A session" })
+  const sessionB = session({ id: "ses_server_b", directory: "/home/server-b", title: "Server B session" })
+  const requests: string[] = []
+  page.on("request", (request) => {
+    if (request.method() !== "OPTIONS") requests.push(request.url())
+  })
+  await twoServers(page, { a: [sessionA], b: [sessionB] })
+  await page.goto(sessionHref(sessionA.id))
+  await expectSessionTitle(page, sessionA.title)
+
+  await page.keyboard.press("ControlOrMeta+w")
+
+  await expectPath(page, sessionHref(sessionB.id, REMOTE_SERVER))
+  await expectSessionTitle(page, sessionB.title)
+  const reads = requests.filter((url) => url.includes(`/session/${sessionB.id}`))
+  expect(reads.length).toBeGreaterThan(0)
+  expect(reads.filter((url) => !url.startsWith(REMOTE_SERVER))).toEqual([])
+})
+
+// Server A is the default origin; B is a remote that answers only for its own directories.
+async function twoServers(
+  page: Page,
+  input: {
+    a: ReturnType<typeof session>[]
+    b: ReturnType<typeof session>[]
+    running?: string
+  },
+) {
+  const config = (sessions: ReturnType<typeof session>[], id: string) => {
+    const directory = String(sessions[0]!.directory)
+
+    return {
+      directory,
+      project: project({ id, directory }),
+      provider: NO_PROVIDER,
+      sessions,
+      pageMessages: () => ({ items: [] }),
+      strictDirectory: true,
+    }
+  }
+
+  await mockServers(page, {
+    [SERVER]: config(input.a, "proj_server_a"),
+    [REMOTE_SERVER]: {
+      ...config(input.b, "proj_server_b"),
+      sessionStatus: input.running ? { [input.running]: { type: "running" } } : {},
+    },
+  })
+  await seed(page, {
+    servers: [REMOTE_SERVER],
+    tabs: [input.a[0]!.id, { session: input.b[0]!.id, server: REMOTE_SERVER }],
+  })
+}

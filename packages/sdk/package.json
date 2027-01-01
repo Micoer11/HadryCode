@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "version": "2.2.4",
+  "name": "@hadrycode/sdk",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Micoer11/HadryCode.git",
+    "directory": "packages/sdk"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./effect": "./src/effect/index.ts",
+    "./workerd": "./src/workerd.ts",
+    "./workerd/effect": "./src/effect/workerd.ts"
+  },
+  "scripts": {
+    "build": "bun run script/build.ts",
+    "pack": "bun run script/pack.ts",
+    "test": "bun test --timeout 5000",
+    "typecheck": "bun check --no-script -b",
+    "typecheck:tsc": "tsc -b",
+    "verify:package": "bun run script/verify-package.ts"
+  },
+  "dependencies": {
+    "@hadrycode/client": "workspace:*",
+    "@hadrycode/core": "workspace:*",
+    "@hadrycode/plugin": "workspace:*",
+    "@hadrycode/schema": "workspace:*",
+    "@hadrycode/server": "workspace:*",
+    "@hadrycode/util": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@hadrycode/ai": "workspace:*",
+    "@hadrycode/httpapi-codegen": "workspace:*",
+    "@hadrycode/protocol": "workspace:*",
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native": "catalog:"
+  }
+}

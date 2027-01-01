@@ -1,0 +1,37 @@
+---
+title: IDE
+description: The HadryCode extension for VS Code, Cursor, and other IDEs
+---
+
+HadryCode integrates with VS Code, Cursor, or any IDE that supports a terminal. Just run `hadrycode` in the terminal to get started.
+
+---
+
+## Usage
+
+- **Quick Launch**: Use `Cmd+Esc` (Mac) or `Ctrl+Esc` (Windows/Linux) to open HadryCode in a split terminal view, or focus an existing terminal session if one is already running.
+- **New Session**: Use `Cmd+Shift+Esc` (Mac) or `Ctrl+Shift+Esc` (Windows/Linux) to start a new HadryCode terminal session, even if one is already open. You can also click the HadryCode button in the UI.
+- **Context Awareness**: Automatically share your current selection or tab with HadryCode.
+- **File Reference Shortcuts**: Use `Cmd+Option+K` (Mac) or `Alt+Ctrl+K` (Linux/Windows) to insert file references. For example, `@File#L37-42`.
+
+---
+
+## Installation
+
+To install HadryCode on VS Code and popular forks like Cursor, Windsurf, VSCodium:
+
+1. Open your IDE's Extension Marketplace.
+2. Search for **HadryCode** and click **Install**.
+3. Open the integrated terminal and run `hadrycode`.
+
+If on the other hand you want to use your own IDE when you run `/editor` or `/export` from the TUI, you'll need to set `export EDITOR="code --wait"`. [Learn more](/docs/tui/#editor-setup).
+
+---
+
+### Troubleshooting
+
+If the extension doesn't work after installation:
+
+- Ensure you’re running `hadrycode` in the integrated terminal.
+- Confirm that HadryCode is installed and enabled in your IDE's Extensions view.
+- Restart the integrated terminal after installing the extension.

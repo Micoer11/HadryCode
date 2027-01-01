@@ -1,0 +1,129 @@
+/* New-session hero backdrop: the night-lake image softened and lit like a window into the scene. */
+[data-slot="new-session-backdrop"] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  background: #070d18;
+}
+
+/* Slightly translucent so the dark base shows through and the scene settles into the app.
+   Every backdrop layer stays static: animating any of them (even a small opacity flicker)
+   re-composites the full-screen night-lake image behind the snowfall every frame and stalls
+   the start screen on integrated GPUs. */
+[data-slot="new-session-backdrop-image"] {
+  position: absolute;
+  inset: -1.5%;
+  opacity: 0.82;
+  background-image: url("/assets/new-session/night-lake.jpg");
+  background-position: center;
+  background-size: cover;
+}
+
+/* Edge vignette plus a top/bottom veil so the panel melts into the shell around it. */
+[data-slot="new-session-backdrop-dim"] {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 82% 78% at 50% 45%, transparent 34%, rgba(3, 7, 16, 0.46) 100%),
+    linear-gradient(
+      to bottom,
+      rgba(4, 9, 18, 0.3) 0%,
+      rgba(4, 9, 18, 0.05) 30%,
+      rgba(4, 9, 18, 0.08) 58%,
+      rgba(3, 7, 15, 0.42) 100%
+    );
+}
+
+/* Moon-sky haze above, a faint mist band over the water. */
+[data-slot="new-session-backdrop-beam"] {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 46% 34% at 52% 16%,
+      rgba(126, 154, 255, 0.2) 0%,
+      rgba(96, 124, 240, 0.07) 46%,
+      transparent 74%
+    ),
+    linear-gradient(197deg, transparent 24%, rgba(128, 154, 255, 0.075) 42%, transparent 62%),
+    radial-gradient(ellipse 60% 18% at 48% 58%, rgba(150, 180, 255, 0.12) 0%, transparent 72%);
+  opacity: 0.9;
+}
+
+/* Cool halo behind the wordmark and composer, echoing the composer focus glow. */
+[data-slot="new-session-backdrop-cool"] {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(84%, 940px);
+  height: min(56%, 500px);
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: radial-gradient(
+    closest-side,
+    rgba(112, 130, 255, 0.3) 0%,
+    rgba(86, 108, 255, 0.13) 40%,
+    rgba(70, 92, 255, 0.045) 62%,
+    transparent 80%
+  );
+  opacity: 0.66;
+  transition: opacity 650ms ease;
+}
+
+[data-component="new-session"]:has([data-component="composer"]:focus-within) [data-slot="new-session-backdrop-cool"] {
+  opacity: 0.95;
+}
+
+/* Warm lantern light spilling from the cabin windows. */
+[data-slot="new-session-backdrop-warm"] {
+  position: absolute;
+  left: 85.2%;
+  top: 67.2%;
+  width: min(26vw, 360px);
+  aspect-ratio: 1.4;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 206, 128, 0.62) 0%,
+    rgba(255, 168, 72, 0.3) 34%,
+    rgba(255, 140, 48, 0.1) 58%,
+    transparent 78%
+  );
+  opacity: 0.86;
+}
+
+/* Its broken reflection drifting on the lake below. */
+[data-slot="new-session-backdrop-warm"]::after {
+  position: absolute;
+  top: 108%;
+  left: 50%;
+  width: 42%;
+  height: 92%;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 178, 84, 0.28) 0%,
+    rgba(255, 154, 58, 0.1) 48%,
+    transparent 72%
+  );
+  opacity: 0.6;
+  content: "";
+}
+
+/* A few lantern and mist motes drifting around the cabin. */
+[data-slot="new-session-backdrop-motes"] {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1.6px 1.6px at 79% 66%, rgba(255, 214, 150, 0.85), transparent 70%),
+    radial-gradient(1.3px 1.3px at 82% 63%, rgba(255, 206, 128, 0.7), transparent 70%),
+    radial-gradient(1.8px 1.8px at 88.5% 64.5%, rgba(255, 210, 140, 0.8), transparent 70%),
+    radial-gradient(1.4px 1.4px at 76.5% 62%, rgba(168, 194, 255, 0.6), transparent 70%),
+    radial-gradient(1.2px 1.2px at 73% 67%, rgba(168, 194, 255, 0.55), transparent 70%),
+    radial-gradient(1.5px 1.5px at 84% 71.5%, rgba(255, 200, 120, 0.65), transparent 70%),
+    radial-gradient(1.2px 1.2px at 41% 52%, rgba(178, 200, 255, 0.4), transparent 70%),
+    radial-gradient(1.3px 1.3px at 62% 44%, rgba(178, 200, 255, 0.36), transparent 70%);
+  opacity: 0.75;
+}

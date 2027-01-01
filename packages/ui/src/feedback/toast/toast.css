@@ -1,0 +1,290 @@
+.toast-v2-region {
+  z-index: 1000;
+  max-width: min(320px, calc(100vw - 64px));
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.toast-v2 {
+  --toast-accent: var(--v2-icon-icon-base);
+  --toast-badge-bg: color-mix(in srgb, var(--toast-accent) 14%, transparent);
+  --toast-badge-ring: color-mix(in srgb, var(--toast-accent) 26%, transparent);
+  --toast-surface: var(--v2-background-bg-layer-01);
+  --toast-border: var(--v2-border-border-base);
+  --toast-shadow: var(--v2-elevation-floating);
+  --toast-title: var(--v2-text-text-base);
+  --toast-description: var(--v2-text-text-muted);
+  --toast-close: var(--v2-text-text-muted);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  column-gap: 10px;
+  row-gap: 10px;
+  width: 320px;
+  max-width: 100%;
+  padding: 12px;
+  max-height: min(420px, calc(100dvh - 96px));
+  overflow: hidden;
+  pointer-events: auto;
+  box-sizing: border-box;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border: 1px solid var(--toast-border);
+  border-radius: 16px;
+  color: var(--toast-title);
+  background-color: var(--toast-surface);
+  box-shadow: var(--toast-shadow);
+  transition:
+    transform 280ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 160ms ease-out,
+    height 280ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 160ms ease-out;
+
+  &:has(> [data-icon]) {
+    grid-template-columns: 28px minmax(0, 1fr) 20px;
+  }
+
+  &:has(> [data-icon]):not(:has(> [data-close-button])) {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  &:not(:has(> [data-icon])):not(:has(> [data-close-button])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  &:focus-visible {
+    box-shadow:
+      var(--toast-shadow),
+      0 0 0 2px var(--v2-border-border-focus);
+  }
+
+  &[data-expanded="true"] {
+    overflow: visible;
+  }
+
+  &[data-expanded="false"][data-front="false"] > * {
+    opacity: 0;
+  }
+
+  &[data-expanded="false"][data-front="false"] {
+    --y: translateY(calc(-1 * var(--toasts-before) * 9.5px)) scale(calc(1 - var(--toasts-before) * 0.05));
+  }
+
+  > [data-icon] {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    color: var(--toast-accent);
+    background: var(--toast-badge-bg);
+    box-shadow: inset 0 0 0 1px var(--toast-badge-ring);
+  }
+
+  > [data-content] {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  &:has(> [data-icon]) > [data-content] {
+    grid-column: 2;
+    padding-top: 4px;
+  }
+
+  /* Custom toasts render no close button, so their content takes the whole width. */
+  &:not(:has(> [data-close-button])) > [data-slot="toast-v2-content"] {
+    grid-column: 1 / -1;
+  }
+
+  [data-description]:empty {
+    display: none;
+  }
+
+  > [data-close-button] {
+    grid-column: 2;
+    grid-row: 1;
+    position: static;
+    align-self: start;
+    justify-self: end;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    transform: none;
+    background: transparent;
+    color: var(--toast-close);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  &:has(> [data-icon]) > [data-close-button] {
+    grid-column: 3;
+    margin-top: 4px;
+  }
+
+  > [data-close-button]:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+    color: var(--toast-title);
+  }
+
+  > [data-close-button]:active {
+    background: var(--v2-overlay-simple-overlay-pressed);
+  }
+
+  > [data-close-button]:focus-visible {
+    outline: 2px solid var(--v2-border-border-focus);
+    outline-offset: 2px;
+  }
+
+  > [data-icon] > *,
+  > [data-icon] svg,
+  > [data-close-button] svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  [data-title],
+  [data-slot="toast-v2-title"] {
+    color: var(--toast-title);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-style: normal;
+    font-weight: 530;
+    line-height: 20px;
+    letter-spacing: -0.04px;
+    font-synthesis: none;
+    margin: 0;
+  }
+
+  [data-description],
+  [data-slot="toast-v2-description"] {
+    color: var(--toast-description);
+    text-wrap-style: pretty;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font-size: 13px;
+    font-style: normal;
+    font-weight: 440;
+    line-height: 18px;
+    letter-spacing: -0.04px;
+    font-synthesis: none;
+    margin: 0;
+  }
+
+  [data-slot="toast-v2-actions"] {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &:has(> [data-icon]) [data-slot="toast-v2-actions"] {
+    grid-column: 2;
+  }
+
+  [data-slot="toast-v2-actions"] [data-component="button-v2"] {
+    min-height: 24px;
+    font-size: 13px;
+    font-style: normal;
+    font-weight: 530;
+    line-height: 20px;
+    letter-spacing: -0.04px;
+    font-synthesis: none;
+  }
+
+  [data-slot="toast-v2-header"] {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+  }
+
+  [data-slot="toast-v2-icon"] {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 20px;
+    color: var(--v2-icon-icon-base);
+  }
+
+  [data-slot="toast-v2-content"] {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+
+.toast-v2--success {
+  --toast-accent: var(--v2-state-fg-success);
+}
+
+.toast-v2--error {
+  --toast-accent: var(--v2-state-fg-danger);
+}
+
+.toast-v2--loading {
+  --toast-accent: var(--v2-state-fg-info);
+}
+
+/* Graphite glass: matches the app's dark dialog surfaces instead of stacking a second flat gray. */
+[data-color-scheme="dark"] .toast-v2 {
+  --toast-surface: rgb(34 35 39 / 0.94);
+  --toast-border: rgb(255 255 255 / 0.08);
+  --toast-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 18px 42px rgb(0 0 0 / 0.46),
+    0 3px 10px rgb(0 0 0 / 0.28);
+  --toast-title: #f4f5f7;
+  --toast-description: rgb(228 230 234 / 0.62);
+  --toast-close: rgb(228 230 234 / 0.46);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0) 48%);
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-v2,
+  .toast-v2 > * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .toast-v2-region {
+    max-width: calc(100vw - 32px);
+  }
+
+  .toast-v2 {
+    width: 100%;
+  }
+}

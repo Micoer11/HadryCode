@@ -1,0 +1,142 @@
+[data-component="new-session-wordmark"] {
+  --wordmark-shimmer-opacity: 0.45;
+
+  /* App mark: the rounded HadryCode tile, drawn directly next to the wordmark. */
+  [data-slot="wordmark-app-icon"] {
+    width: 42px;
+    height: 42px;
+    color: #fff;
+
+    --icon-base: #fff;
+    --icon-strong-base: #fff;
+    --icon-weak-base: #fff;
+  }
+
+  .wordmark-shimmer {
+    --icon-base: white;
+    --icon-strong-base: white;
+    --icon-weak-base: transparent;
+
+    /* Blend above the base logo's opacity so the sweep only adds light in either theme. */
+    color: white;
+    mix-blend-mode: screen;
+    opacity: 0;
+    mask-image: linear-gradient(to right, transparent 40%, black 50%, transparent 60%);
+    mask-size: 300% 100%;
+    mask-repeat: no-repeat;
+    animation: new-session-wordmark-shimmer 800ms linear both;
+  }
+}
+
+[data-color-scheme="light"] [data-slot="wordmark-app-icon"] {
+  color: #16161a;
+  --icon-strong-base: #16161a;
+}
+
+[data-color-scheme="dark"] [data-component="new-session-wordmark"] {
+  --wordmark-shimmer-opacity: 0.22;
+}
+
+/* Oversizing the mask moves its highlight physically left to right, including in RTL. */
+@keyframes new-session-wordmark-shimmer {
+  0% {
+    mask-position: 100% 0;
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: var(--wordmark-shimmer-opacity);
+  }
+  100% {
+    mask-position: 0% 0;
+    opacity: 0;
+  }
+}
+
+/* Glass start theme: the app mark and lettering read as light over the night-lake backdrop. */
+[data-new-session-theme="glass"] [data-component="new-session-wordmark"] {
+  --wordmark-shimmer-opacity: 0.36;
+  translate: 0 -1.75rem;
+
+  [data-slot="wordmark-app-icon"] {
+    color: #e6f0ff;
+    opacity: 0.92;
+    mix-blend-mode: screen;
+    filter:
+      drop-shadow(0 0 14px rgba(126, 158, 255, 0.55))
+      drop-shadow(0 0 30px rgba(96, 128, 255, 0.28));
+
+    --icon-base: currentColor;
+    --icon-strong-base: currentColor;
+    --icon-weak-base: currentColor;
+  }
+
+  [data-slot="wordmark-reveal"] {
+    color: #dbe8ff;
+    opacity: 0.97;
+    mix-blend-mode: screen;
+    filter:
+      drop-shadow(0 0 16px rgba(128, 160, 255, 0.36))
+      drop-shadow(0 0 44px rgba(88, 118, 255, 0.22));
+    mask-image: linear-gradient(to bottom, #000 0%, #000 62%, rgba(0, 0, 0, 0.72) 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, rgba(0, 0, 0, 0.72) 100%);
+  }
+
+  [data-slot="wordmark-reveal"] > svg text {
+    fill: url(#new-session-wordmark-fill);
+  }
+
+  [data-slot="wordmark-reveal"] > svg.wordmark-shimmer text {
+    fill: rgba(255, 255, 255, 0.92);
+  }
+
+  .wordmark-shimmer {
+    /* Blend above the base logo's opacity so the sweep only adds light. */
+    mix-blend-mode: screen;
+    opacity: 0;
+    mask-image: linear-gradient(to right, transparent 40%, black 50%, transparent 60%);
+    mask-size: 300% 100%;
+    mask-repeat: no-repeat;
+    /* One arrival sweep only: an endless mask/blend animation over the glass backdrop and
+       snowfall forces a re-raster of the blended wordmark every frame. */
+    animation: new-session-wordmark-glass-shimmer 2.6s ease-in-out 600ms both;
+  }
+}
+
+/* Oversizing the mask moves its highlight physically left to right, including in RTL. */
+@keyframes new-session-wordmark-glass-shimmer {
+  0% {
+    mask-position: 100% 0;
+    opacity: 0;
+  }
+
+  6% {
+    opacity: var(--wordmark-shimmer-opacity);
+  }
+
+  22% {
+    mask-position: 0% 0;
+    opacity: 0;
+  }
+
+  100% {
+    mask-position: 0% 0;
+    opacity: 0;
+  }
+}
+
+/* While snowfall is on, skip the arrival shimmer: a masked, screen-blended sweep over moving snow
+   re-blends the wordmark and drops frames on integrated GPUs. Glass without snow keeps it. */
+[data-component="new-session"]:has([data-slot="new-session-snow"])
+  [data-component="new-session-wordmark"]
+  .wordmark-shimmer {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="new-session-wordmark"] {
+    .wordmark-shimmer {
+      animation: none;
+    }
+  }
+}

@@ -1,0 +1,50 @@
+[data-component="session-progress-indicator-v2"] {
+  display: block;
+  flex-shrink: 0;
+  color: var(--v2-icon-icon-muted, #808080);
+  overflow: visible;
+}
+
+[data-component="session-progress-indicator-v2"] [data-glyph] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: session-progress-code-pulse 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+[data-component="session-progress-indicator-v2"] [data-glyph="open"] {
+  animation-delay: 0s;
+}
+
+[data-component="session-progress-indicator-v2"] [data-glyph="slash"] {
+  animation-delay: 0.14s;
+}
+
+[data-component="session-progress-indicator-v2"] [data-glyph="close"] {
+  animation-delay: 0.28s;
+}
+
+@keyframes session-progress-code-pulse {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: translateY(0.5px) scale(0.92);
+  }
+
+  28% {
+    opacity: 1;
+    transform: translateY(-0.5px) scale(1.04);
+  }
+
+  56% {
+    opacity: 0.62;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="session-progress-indicator-v2"] [data-glyph] {
+    animation: none;
+    opacity: 0.9;
+    transform: none;
+  }
+}

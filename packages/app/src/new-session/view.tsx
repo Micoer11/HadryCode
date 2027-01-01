@@ -1,0 +1,336 @@
+import { useDialog } from "@hadrycode/ui/context/dialog"
+import { Tooltip } from "@hadrycode/ui/tooltip"
+import { Icon } from "@hadrycode/ui/icon"
+import { Show, createMemo, createSignal, onCleanup, onMount } from "solid-js"
+import { Schema } from "effect"
+import createPresence from "solid-presence"
+import { Composer } from "@/composer/composer"
+import { ComposerDropzone } from "@/composer/dropzone"
+import type { ComposerModel } from "@/composer/model"
+import { PromptWorkspaceSelector } from "@/new-session/workspace/selector"
+import {
+  PromptProjectAddButton,
+  PromptProjectSelector,
+  type PromptProjectController,
+} from "@/new-session/project/selector"
+import { useLanguage } from "@/runtime/i18n/language"
+import { useWorkspaceLocation } from "@/workspaces/location"
+import { useProviders } from "@/providers/catalog/providers"
+import { NEW_SESSION_CONTENT_WIDTH } from "@/new-session/layout"
+import { Persist, persisted } from "@/runtime/persistence/storage"
+import { Persistence } from "@/runtime/persistence/schema"
+import type { NewSessionWorkspaceController } from "./workspace/controller"
+import { useSettings } from "@/settings/model"
+import { ComposerSnow, NewSessionSnow } from "./effects"
+import { detectHemisphere, snowSeason } from "./season"
+import "./backdrop.css"
+import { NewSessionWordmark } from "./wordmark"
+
+const providerTipDismissalDuration = 30 * 24 * 60 * 60 * 1000
+
+export const WorkspaceOnboardingSchema = Persistence.struct({
+  used: Schema.Boolean,
+})
+
+export const ProviderTipSchema = Persistence.struct({
+  dismissedAt: Schema.Finite,
+})
+
+export const WorkspaceTipSchema = ProviderTipSchema
+
+export function NewSessionView(props: {
+  composer: ComposerModel
+  project: PromptProjectController
+  workspace: NewSessionWorkspaceController
+}) {
+  const language = useLanguage()
+  const settings = useSettings()
+  const projectPath = () => props.project.selected()?.worktree
+
+  const theme = () => settings.general.newSessionTheme()
+  const glass = () => theme() === "glass"
+  const backdrop = () => theme() !== "classic"
+
+  const resolved = Intl.DateTimeFormat().resolvedOptions()
+
+  const hemisphere = detectHemisphere(
+    typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]),
+    resolved.locale,
+    resolved.timeZone,
+  )
+
+  const [now, setNow] = createSignal(new Date())
+
+  const snow = createMemo(
+    () => settings.general.newSessionEffects().snow === true && snowSeason(now(), hemisphere),
+  )
+
+  onMount(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    onCleanup(() => window.clearInterval(timer))
+  })
+
+  const [onboarding, setOnboarding, , onboardingReady] = persisted(
+    Persist.global("workspace-onboarding"),
+    WorkspaceOnboardingSchema,
+    { used: false },
+  )
+
+  const select = (value: string) => {
+    props.workspace.selection.set(value)
+
+    if (value !== "main") setOnboarding("used", true)
+  }
+
+  return (
+    <div class="@container relative flex flex-col min-h-0 h-full flex-1">
+      <div
+        data-component="new-session"
+        data-new-session-theme={theme()}
+        class="relative flex-1 min-h-0 overflow-hidden rounded-[10px] bg-v2-background-bg-base shadow-[var(--v2-elevation-raised)]"
+      >
+        <Show when={backdrop()}>
+          {/* Night lake backdrop with soft cool ambient light. */}
+          <div
+            aria-hidden="true"
+            data-slot="new-session-backdrop"
+            data-theme={theme()}
+            class="pointer-events-none absolute inset-0"
+          >
+            <div data-slot="new-session-backdrop-image" />
+            <div data-slot="new-session-backdrop-dim" />
+            <div data-slot="new-session-backdrop-beam" />
+            <div data-slot="new-session-backdrop-cool" />
+            <div data-slot="new-session-backdrop-warm" />
+            <div data-slot="new-session-backdrop-motes" />
+          </div>
+        </Show>
+        <Show when={snow()}>
+          <NewSessionSnow />
+        </Show>
+        <ComposerDropzone
+          active={props.composer.state.drag === "active"}
+          input={props.composer.model.selection.current()?.capabilities.input}
+        />
+        {/* Own compositing layer and stacking context above the snowfall: the wordmark, project
+            bar, composer and its buttons stay isolated from the animated effects beneath them,
+            which otherwise drops frames on integrated GPUs. */}
+        <div
+          data-slot="new-session-content"
+          class="absolute inset-0 z-[1] flex flex-col items-center justify-center px-6 pb-8"
+          style={{ transform: "translateZ(0)", isolation: "isolate" }}
+        >
+          {/* Layout follows the interface direction; the wordmark itself stays an LTR brand lockup. */}
+          <div class={`${NEW_SESSION_CONTENT_WIDTH} relative`} dir={language.direction()}>
+            <div
+              aria-hidden="true"
+              data-slot="new-session-ambient"
+              class="pointer-events-none absolute left-1/2 top-[-150px] h-[380px] w-[640px] max-w-[110vw] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(99,118,255,0.17),rgba(99,118,255,0.05)_48%,transparent_78%)]"
+            />
+            <div class="relative">
+              <NewSessionWordmark />
+              <div class="mt-5 flex flex-col gap-3">
+                <Show when={props.project.selected()}>
+                  <div class="flex min-h-7 min-w-0 flex-row flex-wrap items-center justify-start gap-1 text-v2-text-text-faint">
+                    <PromptProjectSelector controller={props.project} placement="bottom" />
+                    <Show when={projectPath()}>
+                      {(path) => (
+                        <div class="flex min-w-0 items-center gap-0.5">
+                          <span
+                            data-slot="new-session-project-path"
+                            dir="ltr"
+                            title={path()}
+                            class="max-w-[min(360px,38vw)] truncate px-1 text-[11px] leading-4 text-v2-text-text-faint [unicode-bidi:plaintext]"
+                          >
+                            {path()}
+                          </span>
+                          <Tooltip placement="top" value={language.t("newSession.project.changeFolder")}>
+                            <button
+                              type="button"
+                              data-action="new-session-change-folder"
+                              aria-label={language.t("newSession.project.changeFolder")}
+                              class="flex size-6 shrink-0 items-center justify-center rounded-md text-v2-text-text-faint transition-colors hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-base focus-visible:bg-v2-overlay-simple-overlay-hover focus-visible:outline-none"
+                              onClick={() => props.project.add()}
+                            >
+                              <Icon name="folder-add-left" size="small" />
+                            </button>
+                          </Tooltip>
+                        </div>
+                      )}
+                    </Show>
+                    <Show when={props.workspace.bar.visible()}>
+                      <PromptWorkspaceSelector
+                        value={props.workspace.selection.value()}
+                        projectRoot={props.workspace.project.root()}
+                        workspaces={props.workspace.project.workspaces()}
+                        branches={props.workspace.project.branches()}
+                        branch={props.workspace.bar.branch()}
+                        onboarding={onboardingReady() && !onboarding.used}
+                        onChange={select}
+                        onCreate={props.workspace.selection.create}
+                        onSearch={props.workspace.project.searchBranches}
+                        onDone={props.composer.restoreFocus}
+                        onViewAll={props.workspace.project.openAll}
+                      />
+                    </Show>
+                  </div>
+                </Show>
+                <div class="relative">
+                  <Composer
+                    model={props.composer}
+                    appearance={glass() ? "glass" : undefined}
+                    permissionProjectID={() => props.project.selected()?.id}
+                  />
+                  <Show when={snow()}>
+                    <ComposerSnow />
+                  </Show>
+                </div>
+                <Show when={props.project.empty()}>
+                  <PromptProjectAddButton controller={props.project} />
+                </Show>
+              </div>
+            </div>
+          </div>
+        </div>
+        <NewSessionTips
+          selection={props.composer.model.selection}
+          onDone={props.composer.restoreFocus}
+          workspaceEligible={
+            !!props.project.selected() &&
+            props.workspace.bar.visible() &&
+            props.workspace.selection.value() !== "create" &&
+            props.workspace.project.managed() === 0
+          }
+          onWorkspace={() => select("create")}
+        />
+      </div>
+    </div>
+  )
+}
+
+function NewSessionTips(props: {
+  selection: ComposerModel["model"]["selection"]
+  onDone: () => void
+  workspaceEligible: boolean
+  onWorkspace: () => void
+}) {
+  const language = useLanguage()
+  const dialog = useDialog()
+  const sdk = useWorkspaceLocation()
+  const providers = useProviders(() => sdk().directory)
+
+  const [providerState, setProviderState, , providerReady] = persisted(
+    Persist.global("new-session.provider-tip"),
+    ProviderTipSchema,
+    { dismissedAt: 0 },
+  )
+
+  const [workspaceState, setWorkspaceState, , workspaceReady] = persisted(
+    Persist.global("new-session.workspace-tip"),
+    WorkspaceTipSchema,
+    { dismissedAt: 0 },
+  )
+
+  const workspaceVisible = createMemo(
+    () =>
+      props.workspaceEligible &&
+      workspaceReady() &&
+      Date.now() - workspaceState.dismissedAt >= providerTipDismissalDuration,
+  )
+
+  const providerVisible = createMemo(
+    () =>
+      providerReady() &&
+      providers.anyConnection() === false &&
+      Date.now() - providerState.dismissedAt >= providerTipDismissalDuration,
+  )
+
+  const tip = createMemo<"workspace" | "provider" | undefined>(() => {
+    if (providerVisible()) return "provider"
+
+    if (workspaceVisible()) return "workspace"
+  })
+
+  const displayed = createMemo<"workspace" | "provider" | undefined>((previous) => tip() ?? previous)
+  const [ref, setRef] = createSignal<HTMLDivElement>()
+
+  const presence = createPresence({
+    show: () => tip() !== undefined,
+    element: () => ref() ?? null,
+  })
+
+  const open = () => {
+    const current = tip()
+
+    if (!current) return
+
+    if (current === "workspace") {
+      setWorkspaceState("dismissedAt", Date.now())
+      props.onWorkspace()
+
+      return
+    }
+
+    void import("@/providers/connect/dialog").then(({ DialogConnectProvider }) => {
+      void dialog.show(() => (
+        <DialogConnectProvider directory={sdk().directory} selection={props.selection} onDone={props.onDone} />
+      ))
+    })
+  }
+
+  const dismiss = () => {
+    const current = tip()
+
+    if (!current) return
+
+    if (current === "workspace") {
+      setWorkspaceState("dismissedAt", Date.now())
+
+      return
+    }
+
+    setProviderState("dismissedAt", Date.now())
+  }
+
+  return (
+    <Show when={presence.present()}>
+      <div class="pointer-events-none absolute inset-x-0 bottom-4 z-[2] flex justify-center px-10">
+        <div
+          ref={setRef}
+          data-component="new-session-tip"
+          data-visible={tip() !== undefined}
+          class="group/new-session-tip pointer-events-auto relative flex h-6 max-w-full items-center transition-[opacity,transform] duration-[250ms] ease-[cubic-bezier(0.215,0.61,0.355,1)] motion-reduce:transition-none"
+          classList={{ "data-[visible=false]:animate-out fade-out slide-out-to-bottom-4": true }}
+        >
+          <button
+            type="button"
+            class="flex h-6 min-w-0 items-center rounded-[4px] pl-1.5 text-[13px] leading-text-compact tracking-[-0.04px] text-v2-text-text-faint transition-[background-color,color] duration-150 ease-in-out hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-muted focus-visible:bg-v2-overlay-simple-overlay-hover focus-visible:text-v2-text-text-muted focus-visible:outline-none"
+            onClick={open}
+          >
+            <span class="truncate">
+              {language.t(displayed() === "workspace" ? "home.workspaceTip" : "home.providerTip")}
+            </span>
+            <span class="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">
+              <Icon name="chevron-down" size="small" class="-rotate-90" />
+            </span>
+          </button>
+          <Tooltip
+            class="hover-reveal absolute left-full top-0 flex h-6 w-7 items-center justify-end delay-0 duration-0 group-hover/new-session-tip:delay-[250ms] group-hover/new-session-tip:duration-150 group-hover/new-session-tip:opacity-100 focus-within:delay-0 focus-within:duration-0 focus-within:opacity-100"
+            placement="top"
+            openDelay={1000}
+            value={language.t("common.dismiss")}
+          >
+            <button
+              type="button"
+              class="flex size-6 items-center justify-center rounded-[4px] text-v2-icon-icon-muted transition-[background-color,color] duration-150 ease-in-out hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-icon-icon-base focus-visible:bg-v2-overlay-simple-overlay-hover focus-visible:text-v2-icon-icon-base focus-visible:outline-none"
+              aria-label={language.t("common.dismiss")}
+              onClick={dismiss}
+            >
+              <Icon name="xmark-small" />
+            </button>
+          </Tooltip>
+        </div>
+      </div>
+    </Show>
+  )
+}

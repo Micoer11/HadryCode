@@ -1,0 +1,271 @@
+import { expect, type Page } from "@playwright/test"
+import type { Schema } from "effect"
+import type { SessionInfo } from "@hadrycode/client/promise"
+import { comparablePath } from "@hadrycode/util/path"
+import {
+  NO_PROVIDER,
+  REMOTE_SERVER,
+  SERVER,
+  draftHref,
+  project,
+  provider,
+  seed,
+  session,
+  sessionHref,
+  type SeedInput,
+  type TabSeed,
+} from "./app"
+import { mockHadryCodeServer, type MockServerConfig } from "./mock-server"
+import { APP_READY_TIMEOUT, expectSessionTitle } from "./waits"
+
+type WorkspaceProjectSeed = {
+  id?: string
+  name?: string
+  worktree?: string
+  canonical?: string
+  vcs?: string
+  icon?: { url?: string; color?: string; override?: string }
+  commands?: { start?: string }
+  time?: { created: number; updated: number; active?: number; archived?: number }
+  sandboxes?: string[]
+}
+
+type WorkspaceSessionSeed = Partial<SessionInfo> & { id: string; directory?: string; created?: number }
+
+export type WorkspaceInput = Partial<Omit<MockServerConfig, "directory" | "project" | "sessions" | "server">> & {
+  // Names the directory `C:/HadryCode/<name>`, project `proj_<slug>`, and default session `ses_<slug>`.
+  name: string
+  directory?: string
+  // Merged over the default project.
+  project?: WorkspaceProjectSeed
+  // Defaults to one session titled `name`. Omitted fields come from `session()`.
+  sessions?: WorkspaceSessionSeed[]
+  // Merged over the default seed: the project expanded and last opened, and a tab for every session.
+  seed?: SeedInput
+}
+
+// One project with sessions on the default mock server, plus the storage a returning user would have.
+export async function mockWorkspace(page: Page, input: WorkspaceInput) {
+  const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "_")
+  const directory = input.directory ?? `C:/HadryCode/${input.name}`
+  const projectID = input.project?.id ?? `proj_${slug}`
+
+  const sessions = (input.sessions ?? [{ id: `ses_${slug}`, title: input.name }]).map((item) =>
+    session({ directory, projectID, ...item }),
+  )
+
+  const mock = await mockHadryCodeServer(page, {
+    provider: provider(),
+    pageMessages: () => ({ items: [] }),
+    ...input,
+    directory,
+    project: project({ id: projectID, directory, name: input.name, ...input.project }),
+    sessions,
+  })
+
+  await seed(page, {
+    projects: { local: [{ worktree: directory, expanded: true }] },
+    lastProject: { local: directory },
+    tabs: sessions.map((item) => item.id),
+    ...input.seed,
+  })
+
+  return { server: SERVER, directory, projectID, sessions, pty: mock.pty, push: mock.push }
+}
+
+// Opens a session (default: the first) and waits until its composer accepts input.
+export async function openSession(page: Page, input: WorkspaceInput & { sessionID?: string }) {
+  const workspace = await mockWorkspace(page, input)
+  const target = workspace.sessions.find((item) => item.id === (input.sessionID ?? workspace.sessions[0]?.id))
+
+  if (!target) throw new Error(`Unknown session ${input.sessionID}`)
+  await page.goto(sessionHref(target.id))
+  await expectSessionTitle(page, target.title)
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+
+  return { ...workspace, session: target, editor }
+}
+
+// Expands a sidebar project by name, clicking its toggle when the sidebar starts collapsed.
+export async function expandSidebarProject(page: Page, project?: string) {
+  const toggle = project
+    ? page.locator('[data-action="sidebar-project-toggle"]').filter({ hasText: project })
+    : page.locator('[data-action="sidebar-project-toggle"]')
+
+  await expect(toggle).toBeVisible({ timeout: APP_READY_TIMEOUT })
+
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+}
+
+export function sidebarSessionRow(page: Page, title: string) {
+  return page.locator(`[data-action="sidebar-project-session"][title="${title}"]`)
+}
+
+// The sidebar project row whose toggle names `name` (session rows inside it are not matched by `has`).
+export function sidebarProjectRow(page: Page, name: string) {
+  return page.locator('[data-slot="sidebar-project"]').filter({
+    has: page.locator('[data-action="sidebar-project-toggle"]', { hasText: name }),
+  })
+}
+
+// Opens the three-dot menu of a sidebar project, revealing the row actions on hover first.
+export async function openSidebarProjectMenu(page: Page, name: string) {
+  const row = sidebarProjectRow(page, name)
+  const toggle = row.locator('[data-action="sidebar-project-toggle"]')
+  await expect(toggle).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await toggle.hover()
+  await row.locator('[data-action="sidebar-project-menu"]').click()
+
+  return row
+}
+
+// Opens a session from the shell sidebar, expanding its project first.
+export async function openSidebarSession(page: Page, title: string, project?: string) {
+  await expandSidebarProject(page, project)
+  const row = sidebarSessionRow(page, title)
+  await expect(row).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await row.click()
+}
+
+// Seeds sidebar project expansion for directories a test switches between.
+export function sidebarProjectsStorage(directories: string[]) {
+  return {
+    "hadrycode.window.browser.dat:sidebar-projects": {
+      expanded: Object.fromEntries(directories.map((directory) => [comparablePath(directory), true])),
+    },
+  }
+}
+
+// Opens a new-session draft (no sessions by default) and waits until its composer accepts input.
+export async function openDraft(page: Page, input: WorkspaceInput & { draftID?: string }) {
+  const draftID = input.draftID ?? `draft_${input.name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`
+  const directory = input.directory ?? `C:/HadryCode/${input.name}`
+  const sessions = input.sessions ?? []
+  const tabs: TabSeed[] = [...sessions.map((item) => item.id), { draft: draftID, directory }]
+  const workspace = await mockWorkspace(page, { ...input, directory, sessions, seed: { tabs, ...input.seed } })
+  await page.goto(draftHref(draftID))
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeEditable({ timeout: APP_READY_TIMEOUT })
+
+  return { ...workspace, draftID, editor }
+}
+
+// Opens a draft on the local project with "New worktree" selected. Worktree creation stays pending until the test
+// resolves `worktree`; POST order (`worktree`, `session`, `prompt`), worktree requests, session creates and prompts are
+// recorded. The draft tab comes first, then a tab per session.
+export async function openWorktreeDraft(page: Page, input: WorkspaceInput & { draftID?: string }) {
+  const worktree = Promise.withResolvers<{ status: number; json: unknown }>()
+  const calls: string[] = []
+  const worktreeRequests: { url: URL; body: Schema.JsonObject }[] = []
+  const creates: Schema.JsonObject[] = []
+  const prompts: { sessionID: string; body: Schema.JsonObject }[] = []
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return
+    const url = new URL(request.url())
+
+    if (url.pathname === "/api/worktree") {
+      calls.push("worktree")
+      worktreeRequests.push({ url, body: request.postDataJSON() })
+    }
+
+    if (url.pathname === "/api/session") calls.push("session")
+
+    if (/^\/api\/session\/[^/]+\/prompt$/.test(url.pathname)) calls.push("prompt")
+  })
+  const draftID = input.draftID ?? `draft_${input.name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`
+  const directory = input.directory ?? `C:/HadryCode/${input.name}`
+  const sessions = input.sessions ?? []
+
+  const workspace = await mockWorkspace(page, {
+    ...input,
+    directory,
+    sessions,
+    onPrompt: (prompt) => {
+      prompts.push(prompt)
+      input.onPrompt?.(prompt)
+    },
+    onWorktreeCreate: async () => {
+      const answer = await worktree.promise
+
+      return { status: answer.status, body: answer.json }
+    },
+    onSessionCreate: (body, attempt) => {
+      creates.push(body)
+
+      return input.onSessionCreate?.(body, attempt)
+    },
+    seed: { tabs: [{ draft: draftID, directory }, ...sessions.map((item) => item.id)], ...input.seed },
+  })
+
+  await page.goto(draftHref(draftID))
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeVisible({ timeout: APP_READY_TIMEOUT })
+  await page.getByRole("button", { name: "Local", exact: true }).click()
+  await page.getByRole("menuitem", { name: "New worktree", exact: true }).click()
+  await expect(page.getByRole("button", { name: "New worktree", exact: true })).toBeVisible()
+  await expect(editor).toBeEditable()
+
+  return { ...workspace, draftID, editor, worktree, calls, worktreeRequests, creates, prompts }
+}
+
+// A second single-project server (default `REMOTE_SERVER`) listed in the server picker; seeds merge with
+// `openSettings`, `openSession`, and `mockWorkspace`.
+export async function mockRemoteServer(
+  page: Page,
+  input: Partial<Omit<MockServerConfig, "server">> & { server?: string; name?: string } = {},
+) {
+  const server = input.server ?? REMOTE_SERVER
+  const directory = input.directory ?? "/remote/project"
+
+  const mock = await mockHadryCodeServer(page, {
+    project: project({ id: "proj_remote", directory }),
+    provider: NO_PROVIDER,
+    sessions: [],
+    pageMessages: () => ({ items: [] }),
+    ...input,
+    server,
+    directory,
+  })
+
+  await seed(page, { servers: [input.name ? { url: server, name: input.name } : server] })
+
+  return mock
+}
+
+// Opens Settings (through the Tabs drawer below 800px) and waits until it has focus.
+export async function openSettings(page: Page, input: WorkspaceInput) {
+  const workspace = await mockWorkspace(page, { sessions: [], ...input })
+  await page.goto("/")
+
+  if ((page.viewportSize()?.width ?? 1280) < 800) await page.getByRole("button", { name: "Tabs", exact: true }).click()
+  await page.getByRole("button", { name: "Settings", exact: true }).click()
+  const settings = page.getByTestId("settings-screen")
+  await expect(settings).toBeFocused({ timeout: APP_READY_TIMEOUT })
+
+  return { ...workspace, settings }
+}
+
+export function fileNode(directory: string, path: string, type: "file" | "directory" = "file") {
+  return { name: path.split("/").at(-1) ?? path, path, absolute: `${directory}/${path}`, type, ignored: false }
+}
+
+// A one-line change; `loaded: false` returns only the patch header, as for a diff whose body is still loading.
+export function fileDiff(
+  file: string,
+  options: { additions?: number; deletions?: number; status?: "added" | "modified" | "deleted"; loaded?: boolean } = {},
+) {
+  const header = `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}`
+
+  return {
+    file,
+    additions: options.additions ?? 1,
+    deletions: options.deletions ?? 1,
+    status: options.status ?? "modified",
+    patch:
+      options.loaded === false
+        ? header
+        : `${header}\n@@ -1 +1 @@\n-export const value = 'before'\n+export const value = 'after'\n`,
+  }
+}

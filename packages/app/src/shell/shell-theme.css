@@ -1,0 +1,370 @@
+/* Shell themes: sidebar themes extend to the titlebar, main canvas, session chrome, side/file
+   panels and classic chat. Classic stays on the untouched root tokens above, so no rules are
+   emitted for it here. The Settings screen resets or overrides its own palette in settings.css. */
+
+:is([data-shell-theme="glass"]) {
+  /* Tailwind utilities resolve to --color-v2-* on :root, so re-bind every themed token on the
+     shell root to pick up the local --v2-* overrides below. */
+  --color-v2-background-bg-base: var(--v2-background-bg-base);
+  --color-v2-background-bg-deep: var(--v2-background-bg-deep);
+  --color-v2-background-bg-layer-01: var(--v2-background-bg-layer-01);
+  --color-v2-background-bg-layer-02: var(--v2-background-bg-layer-02);
+  --color-v2-background-bg-layer-03: var(--v2-background-bg-layer-03);
+  --color-v2-background-bg-layer-04: var(--v2-background-bg-layer-04);
+  --color-v2-background-bg-inverse: var(--v2-background-bg-inverse);
+  --color-v2-background-bg-contrast: var(--v2-background-bg-contrast);
+  --color-v2-background-bg-icon-button-contrast: var(--v2-background-bg-icon-button-contrast);
+  --color-v2-background-bg-button-neutral: var(--v2-background-bg-button-neutral);
+  --color-v2-background-bg-accent: var(--v2-background-bg-accent);
+  --color-v2-background-bg-code-path: var(--v2-background-bg-code-path);
+  --color-v2-text-text-base: var(--v2-text-text-base);
+  --color-v2-text-text-muted: var(--v2-text-text-muted);
+  --color-v2-text-text-faint: var(--v2-text-text-faint);
+  --color-v2-text-text-inverse: var(--v2-text-text-inverse);
+  --color-v2-text-text-contrast: var(--v2-text-text-contrast);
+  --color-v2-text-text-accent: var(--v2-text-text-accent);
+  --color-v2-text-text-accent-hover: var(--v2-text-text-accent-hover);
+  --color-v2-text-text-code-accent: var(--v2-text-text-code-accent);
+  --color-v2-text-text-code-path: var(--v2-text-text-code-path);
+  --color-v2-icon-icon-base: var(--v2-icon-icon-base);
+  --color-v2-icon-icon-muted: var(--v2-icon-icon-muted);
+  --color-v2-icon-icon-faint: var(--v2-icon-icon-faint);
+  --color-v2-icon-icon-inverse: var(--v2-icon-icon-inverse);
+  --color-v2-icon-icon-contrast: var(--v2-icon-icon-contrast);
+  --color-v2-icon-icon-accent: var(--v2-icon-icon-accent);
+  --color-v2-icon-icon-accent-hover: var(--v2-icon-icon-accent-hover);
+  --color-v2-border-border-muted: var(--v2-border-border-muted);
+  --color-v2-border-border-base: var(--v2-border-border-base);
+  --color-v2-border-border-strong: var(--v2-border-border-strong);
+  --color-v2-border-border-inverse: var(--v2-border-border-inverse);
+  --color-v2-border-border-focus: var(--v2-border-border-focus);
+  --color-v2-overlay-simple-overlay-hover: var(--v2-overlay-simple-overlay-hover);
+  --color-v2-overlay-simple-overlay-pressed: var(--v2-overlay-simple-overlay-pressed);
+  --color-v2-overlay-simple-overlay-contrast-hover: var(--v2-overlay-simple-overlay-contrast-hover);
+  --color-v2-overlay-simple-overlay-contrast-pressed: var(--v2-overlay-simple-overlay-contrast-pressed);
+  --color-v2-overlay-simple-overlay-scrim: var(--v2-overlay-simple-overlay-scrim);
+  --color-v2-overlay-simple-tab-active-scrim: var(--v2-overlay-simple-tab-active-scrim);
+  --color-v2-overlay-simple-tab-hover-scrim: var(--v2-overlay-simple-tab-hover-scrim);
+  --color-v2-overlay-simple-tab-scrim: var(--v2-overlay-simple-tab-scrim);
+
+  /* Legacy tonal tokens, derived from the themed v2 palette where possible. */
+  --background-base: var(--v2-background-bg-base);
+  --background-weak: var(--v2-background-bg-layer-01);
+  --background-strong: var(--v2-background-bg-deep);
+  --background-stronger: var(--v2-background-bg-layer-02);
+  --surface-base: color-mix(in oklab, var(--v2-text-text-base) 5%, transparent);
+  --surface-base-hover: color-mix(in oklab, var(--v2-text-text-base) 8%, transparent);
+  --surface-base-active: color-mix(in oklab, var(--v2-text-text-base) 11%, transparent);
+  --surface-raised-base: color-mix(in oklab, var(--v2-text-text-base) 7%, transparent);
+  --surface-raised-base-hover: color-mix(in oklab, var(--v2-text-text-base) 10%, transparent);
+  --surface-inset-base: color-mix(in oklab, var(--v2-background-bg-deep) 82%, transparent);
+  --surface-float-base: var(--v2-background-bg-layer-02);
+  --text-strong: var(--v2-text-text-contrast);
+  --text-base: color-mix(in oklab, var(--v2-text-text-base) 86%, transparent);
+  --text-weak: color-mix(in oklab, var(--v2-text-text-base) 62%, transparent);
+  --text-weaker: color-mix(in oklab, var(--v2-text-text-base) 40%, transparent);
+  --text-interactive-base: var(--v2-text-text-accent);
+  --input-base: var(--v2-background-bg-layer-03);
+  --input-hover: var(--v2-background-bg-layer-03);
+  --input-active: var(--v2-background-bg-layer-04);
+  --input-selected: var(--v2-background-bg-layer-04);
+  --border-base: var(--v2-border-border-strong);
+  --border-weak-base: var(--v2-border-border-muted);
+  --border-weaker-base: var(--v2-border-border-muted);
+  --border-strong-base: var(--v2-border-border-strong);
+  --border-focus: var(--v2-border-border-focus);
+  --border-selected: var(--v2-text-text-accent);
+  --icon-base: var(--v2-icon-icon-muted);
+  --icon-weak-base: var(--v2-icon-icon-muted);
+  --icon-strong-base: var(--v2-text-text-contrast);
+  --icon-interactive-base: var(--v2-icon-icon-accent);
+  --button-secondary-base: var(--v2-background-bg-layer-02);
+  --button-secondary-hover: var(--v2-overlay-simple-overlay-hover);
+  --menu-hover: var(--v2-overlay-simple-overlay-hover);
+  --menu-border: var(--v2-border-border-base);
+  --menu-surface: var(--v2-background-bg-layer-02);
+
+  /* Legacy Tailwind color utilities resolve to --color-* on :root as well. */
+  --color-background-base: var(--background-base);
+  --color-background-weak: var(--background-weak);
+  --color-background-strong: var(--background-strong);
+  --color-background-stronger: var(--background-stronger);
+  --color-surface-base: var(--surface-base);
+  --color-surface-base-hover: var(--surface-base-hover);
+  --color-surface-base-active: var(--surface-base-active);
+  --color-surface-raised-base: var(--surface-raised-base);
+  --color-surface-raised-base-hover: var(--surface-raised-base-hover);
+  --color-surface-inset-base: var(--surface-inset-base);
+  --color-surface-float-base: var(--surface-float-base);
+  --color-text-base: var(--text-base);
+  --color-text-weak: var(--text-weak);
+  --color-text-weaker: var(--text-weaker);
+  --color-text-strong: var(--text-strong);
+  --color-text-interactive-base: var(--text-interactive-base);
+  --color-input-base: var(--input-base);
+  --color-input-hover: var(--input-hover);
+  --color-input-active: var(--input-active);
+  --color-input-selected: var(--input-selected);
+  --color-border-base: var(--border-base);
+  --color-border-weak-base: var(--border-weak-base);
+  --color-border-weaker-base: var(--border-weaker-base);
+  --color-border-strong-base: var(--border-strong-base);
+  --color-border-focus: var(--border-focus);
+  --color-border-selected: var(--border-selected);
+  --color-icon-base: var(--icon-base);
+  --color-icon-weak-base: var(--icon-weak-base);
+  --color-icon-strong-base: var(--icon-strong-base);
+  --color-icon-interactive-base: var(--icon-interactive-base);
+  --color-button-secondary-base: var(--button-secondary-base);
+  --color-button-secondary-hover: var(--button-secondary-hover);
+}
+
+[data-shell-theme="glass"] {
+  --v2-background-bg-base: #0b1528;
+  --v2-background-bg-deep: #060b16;
+  --v2-background-bg-layer-01: #0f1c33;
+  --v2-background-bg-layer-02: #13233d;
+  --v2-background-bg-layer-03: #1b2f4f;
+  --v2-background-bg-layer-04: #243c63;
+  --v2-background-bg-inverse: #eef4ff;
+  --v2-background-bg-contrast: #2a4368;
+  --v2-background-bg-icon-button-contrast: #9db6ff;
+  --v2-background-bg-button-neutral: rgba(220, 232, 255, 0.07);
+  --v2-background-bg-accent: #3f5fd6;
+  --v2-background-bg-code-path: #132a45;
+
+  --v2-text-text-base: #eef4ff;
+  --v2-text-text-muted: #bdcbe6;
+  --v2-text-text-faint: #93a6c7;
+  --v2-text-text-inverse: #0b1528;
+  --v2-text-text-contrast: #f6f9ff;
+  --v2-text-text-accent: #9db6ff;
+  --v2-text-text-accent-hover: #c0d1ff;
+  --v2-text-text-code-accent: #b6c9ff;
+  --v2-text-text-code-path: #d2dfff;
+
+  --v2-icon-icon-base: #cfdcf7;
+  --v2-icon-icon-muted: #a5b8d9;
+  --v2-icon-icon-faint: #7e93b5;
+  --v2-icon-icon-inverse: #0b1528;
+  --v2-icon-icon-contrast: #eef4ff;
+  --v2-icon-icon-accent: #9db6ff;
+  --v2-icon-icon-accent-hover: #c0d1ff;
+
+  --v2-border-border-muted: rgba(182, 204, 255, 0.14);
+  --v2-border-border-base: rgba(182, 204, 255, 0.2);
+  --v2-border-border-strong: rgba(190, 212, 255, 0.32);
+  --v2-border-border-inverse: #dbe7ff;
+  --v2-border-border-focus: #9db6ff;
+
+  --v2-overlay-simple-overlay-hover: rgba(150, 180, 255, 0.12);
+  --v2-overlay-simple-overlay-pressed: rgba(150, 180, 255, 0.18);
+  --v2-overlay-simple-overlay-contrast-hover: rgba(220, 232, 255, 0.12);
+  --v2-overlay-simple-overlay-contrast-pressed: rgba(220, 232, 255, 0.2);
+  --v2-overlay-simple-overlay-scrim: rgba(3, 7, 16, 0.6);
+  --v2-overlay-simple-tab-active-scrim: #1b2f4f00;
+  --v2-overlay-simple-tab-hover-scrim: #243c6300;
+  --v2-overlay-simple-tab-scrim: #060b1600;
+}
+
+/* Titlebar picks up the sidebar's top glow and brand tint. */
+[data-shell-theme="glass"] > [data-slot="titlebar-v2"] {
+  background-image: radial-gradient(120% 190% at 0% 0%, rgba(96, 132, 255, 0.16), transparent 62%);
+}
+
+:is([data-shell-theme="glass"])
+  > [data-slot="titlebar-v2"]
+  [data-slot="windows-titlebar"]
+  [data-component="logo-mark"] {
+  color: var(--v2-text-text-accent);
+  --icon-strong-base: currentColor;
+}
+
+:is([data-shell-theme="glass"])
+  > [data-slot="titlebar-v2"]
+  [data-slot="windows-titlebar"]
+  .text-white {
+  color: var(--v2-text-text-contrast);
+}
+
+/* Main canvas gets the same quiet ambient light as the titlebar. */
+[data-shell-theme="glass"] > div > main {
+  background-image: radial-gradient(900px 420px at 100% -10%, rgba(96, 132, 255, 0.1), transparent 62%);
+}
+
+/* Review / panel quick-start cards keep their copy readable on the themed panels. */
+:is([data-shell-theme="glass"])
+  #review-panel
+  [data-slot="session-panel-empty-action"]
+  .text-white {
+  color: var(--v2-text-text-contrast);
+}
+
+:is([data-shell-theme="glass"])
+  #review-panel
+  [data-slot="session-panel-empty-action"]
+  [class~="text-white/55"] {
+  color: color-mix(in oklab, var(--v2-text-text-contrast) 55%, transparent);
+}
+
+/* The start screen keeps its own classic / glass palette, so the shell theme never retints it.
+   Re-bind the Tailwind token copies here because the shell root resolved them in its own scope. */
+:is([data-shell-theme="glass"]) [data-component="new-session"] {
+  --color-v2-background-bg-base: var(--v2-background-bg-base);
+  --color-v2-background-bg-deep: var(--v2-background-bg-deep);
+  --color-v2-background-bg-layer-01: var(--v2-background-bg-layer-01);
+  --color-v2-background-bg-layer-02: var(--v2-background-bg-layer-02);
+  --color-v2-background-bg-layer-03: var(--v2-background-bg-layer-03);
+  --color-v2-background-bg-layer-04: var(--v2-background-bg-layer-04);
+  --color-v2-background-bg-inverse: var(--v2-background-bg-inverse);
+  --color-v2-background-bg-contrast: var(--v2-background-bg-contrast);
+  --color-v2-background-bg-icon-button-contrast: var(--v2-background-bg-icon-button-contrast);
+  --color-v2-background-bg-button-neutral: var(--v2-background-bg-button-neutral);
+  --color-v2-background-bg-accent: var(--v2-background-bg-accent);
+  --color-v2-background-bg-code-path: var(--v2-background-bg-code-path);
+  --color-v2-text-text-base: var(--v2-text-text-base);
+  --color-v2-text-text-muted: var(--v2-text-text-muted);
+  --color-v2-text-text-faint: var(--v2-text-text-faint);
+  --color-v2-text-text-inverse: var(--v2-text-text-inverse);
+  --color-v2-text-text-contrast: var(--v2-text-text-contrast);
+  --color-v2-text-text-accent: var(--v2-text-text-accent);
+  --color-v2-text-text-accent-hover: var(--v2-text-text-accent-hover);
+  --color-v2-text-text-code-accent: var(--v2-text-text-code-accent);
+  --color-v2-text-text-code-path: var(--v2-text-text-code-path);
+  --color-v2-icon-icon-base: var(--v2-icon-icon-base);
+  --color-v2-icon-icon-muted: var(--v2-icon-icon-muted);
+  --color-v2-icon-icon-faint: var(--v2-icon-icon-faint);
+  --color-v2-icon-icon-inverse: var(--v2-icon-icon-inverse);
+  --color-v2-icon-icon-contrast: var(--v2-icon-icon-contrast);
+  --color-v2-icon-icon-accent: var(--v2-icon-icon-accent);
+  --color-v2-icon-icon-accent-hover: var(--v2-icon-icon-accent-hover);
+  --color-v2-border-border-muted: var(--v2-border-border-muted);
+  --color-v2-border-border-base: var(--v2-border-border-base);
+  --color-v2-border-border-strong: var(--v2-border-border-strong);
+  --color-v2-border-border-inverse: var(--v2-border-border-inverse);
+  --color-v2-border-border-focus: var(--v2-border-border-focus);
+  --color-v2-overlay-simple-overlay-hover: var(--v2-overlay-simple-overlay-hover);
+  --color-v2-overlay-simple-overlay-pressed: var(--v2-overlay-simple-overlay-pressed);
+  --color-v2-overlay-simple-overlay-contrast-hover: var(--v2-overlay-simple-overlay-contrast-hover);
+  --color-v2-overlay-simple-overlay-contrast-pressed: var(--v2-overlay-simple-overlay-contrast-pressed);
+  --color-v2-overlay-simple-overlay-scrim: var(--v2-overlay-simple-overlay-scrim);
+  --color-v2-overlay-simple-tab-active-scrim: var(--v2-overlay-simple-tab-active-scrim);
+  --color-v2-overlay-simple-tab-hover-scrim: var(--v2-overlay-simple-tab-hover-scrim);
+  --color-v2-overlay-simple-tab-scrim: var(--v2-overlay-simple-tab-scrim);
+
+  --v2-background-bg-base: var(--v2-grey-1100);
+  --v2-background-bg-deep: var(--v2-grey-1200);
+  --v2-background-bg-layer-01: var(--v2-grey-1000);
+  --v2-background-bg-layer-02: var(--v2-grey-900);
+  --v2-background-bg-layer-03: var(--v2-grey-800);
+  --v2-background-bg-layer-04: var(--v2-grey-700);
+  --v2-background-bg-inverse: var(--v2-grey-50);
+  --v2-background-bg-contrast: var(--v2-grey-700);
+  --v2-background-bg-icon-button-contrast: var(--v2-grey-400);
+  --v2-background-bg-button-neutral: var(--v2-alpha-light-6);
+  --v2-background-bg-accent: var(--v2-blue-600);
+  --v2-background-bg-code-path: var(--v2-cyan-1200);
+
+  --v2-text-text-base: var(--v2-grey-100);
+  --v2-text-text-muted: var(--v2-grey-500);
+  --v2-text-text-faint: var(--v2-grey-600);
+  --v2-text-text-inverse: var(--v2-grey-1100);
+  --v2-text-text-contrast: var(--v2-grey-50);
+  --v2-text-text-accent: var(--v2-blue-400);
+  --v2-text-text-accent-hover: var(--v2-blue-300);
+  --v2-text-text-code-accent: var(--v2-blue-400);
+  --v2-text-text-code-path: var(--v2-blue-300);
+
+  --v2-icon-icon-base: var(--v2-grey-400);
+  --v2-icon-icon-muted: var(--v2-grey-600);
+  --v2-icon-icon-faint: var(--v2-grey-700);
+  --v2-icon-icon-inverse: var(--v2-grey-1100);
+  --v2-icon-icon-contrast: var(--v2-grey-100);
+  --v2-icon-icon-accent: var(--v2-blue-400);
+  --v2-icon-icon-accent-hover: var(--v2-blue-300);
+
+  --v2-border-border-muted: var(--v2-alpha-light-8);
+  --v2-border-border-base: var(--v2-alpha-light-10);
+  --v2-border-border-strong: var(--v2-alpha-light-20);
+  --v2-border-border-inverse: var(--v2-grey-100);
+  --v2-border-border-focus: var(--v2-blue-500);
+
+  --v2-overlay-simple-overlay-hover: var(--v2-alpha-light-6);
+  --v2-overlay-simple-overlay-pressed: var(--v2-alpha-light-10);
+  --v2-overlay-simple-overlay-contrast-hover: var(--v2-alpha-dark-24);
+  --v2-overlay-simple-overlay-contrast-pressed: var(--v2-alpha-dark-40);
+  --v2-overlay-simple-overlay-scrim: var(--v2-alpha-dark-60);
+  --v2-overlay-simple-tab-active-scrim: #24242400;
+  --v2-overlay-simple-tab-hover-scrim: #3a3a3a00;
+  --v2-overlay-simple-tab-scrim: #08080800;
+
+  --background-base: #101010;
+  --background-weak: #1e1e1e;
+  --background-strong: #121212;
+  --background-stronger: #151515;
+  --surface-base: rgba(255, 255, 255, 0.031);
+  --surface-base-hover: rgba(255, 255, 255, 0.039);
+  --surface-base-active: rgba(255, 255, 255, 0.059);
+  --surface-raised-base: rgba(255, 255, 255, 0.059);
+  --surface-raised-base-hover: rgba(255, 255, 255, 0.078);
+  --surface-inset-base: rgba(0, 0, 0, 0.5);
+  --surface-float-base: #161616;
+  --text-strong: rgba(255, 255, 255, 0.936);
+  --text-base: rgba(255, 255, 255, 0.618);
+  --text-weak: rgba(255, 255, 255, 0.422);
+  --text-weaker: rgba(255, 255, 255, 0.284);
+  --text-interactive-base: #9dbefe;
+  --input-base: #1c1c1c;
+  --input-hover: #1c1c1c;
+  --input-active: #091123;
+  --input-selected: #0b1730;
+  --border-base: rgba(255, 255, 255, 0.195);
+  --border-weak-base: #282828;
+  --border-weaker-base: #202020;
+  --border-strong-base: rgba(255, 255, 255, 0.266);
+  --border-focus: rgba(255, 255, 255, 0.418);
+  --border-selected: #9dbefe;
+  --icon-base: #7e7e7e;
+  --icon-weak-base: #343434;
+  --icon-strong-base: #ededed;
+  --icon-interactive-base: #034cff;
+  --button-secondary-base: #1c1c1c;
+  --button-secondary-hover: rgba(255, 255, 255, 0.039);
+  --menu-surface: rgb(40 41 45 / 0.98);
+  --menu-hover: rgb(255 255 255 / 0.07);
+  --menu-border: #33353a;
+  --menu-edge: rgb(255 255 255 / 0.07);
+
+  --color-background-base: var(--background-base);
+  --color-background-weak: var(--background-weak);
+  --color-background-strong: var(--background-strong);
+  --color-background-stronger: var(--background-stronger);
+  --color-surface-base: var(--surface-base);
+  --color-surface-base-hover: var(--surface-base-hover);
+  --color-surface-base-active: var(--surface-base-active);
+  --color-surface-raised-base: var(--surface-raised-base);
+  --color-surface-raised-base-hover: var(--surface-raised-base-hover);
+  --color-surface-inset-base: var(--surface-inset-base);
+  --color-surface-float-base: var(--surface-float-base);
+  --color-text-base: var(--text-base);
+  --color-text-weak: var(--text-weak);
+  --color-text-weaker: var(--text-weaker);
+  --color-text-strong: var(--text-strong);
+  --color-text-interactive-base: var(--text-interactive-base);
+  --color-input-base: var(--input-base);
+  --color-input-hover: var(--input-hover);
+  --color-input-active: var(--input-active);
+  --color-input-selected: var(--input-selected);
+  --color-border-base: var(--border-base);
+  --color-border-weak-base: var(--border-weak-base);
+  --color-border-weaker-base: var(--border-weaker-base);
+  --color-border-strong-base: var(--border-strong-base);
+  --color-border-focus: var(--border-focus);
+  --color-border-selected: var(--border-selected);
+  --color-icon-base: var(--icon-base);
+  --color-icon-weak-base: var(--icon-weak-base);
+  --color-icon-strong-base: var(--icon-strong-base);
+  --color-icon-interactive-base: var(--icon-interactive-base);
+  --color-button-secondary-base: var(--button-secondary-base);
+  --color-button-secondary-hover: var(--button-secondary-hover);
+}

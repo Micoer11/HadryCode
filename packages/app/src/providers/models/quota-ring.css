@@ -1,0 +1,113 @@
+[data-component="quota-ring"] {
+  --quota-ring-size: 24px;
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--quota-ring-size);
+  height: var(--quota-ring-size);
+  color: var(--v2-state-fg-success, #61d47c);
+  vertical-align: middle;
+  cursor: default;
+}
+
+[data-component="quota-ring"][data-size="compact"] {
+  --quota-ring-size: 18px;
+}
+
+[data-component="quota-ring"] svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+[data-component="quota-ring"] circle {
+  fill: none;
+  stroke-width: 3.2;
+}
+
+[data-component="quota-ring"] [data-slot="quota-ring-track"] {
+  stroke: color-mix(in oklab, var(--v2-border-border-muted) 48%, transparent);
+}
+
+[data-component="quota-ring"] [data-slot="quota-ring-progress"] {
+  stroke: var(--v2-state-fg-success, #61d47c);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 300ms ease;
+}
+
+[data-slot="quota-ring-value"] {
+  position: relative;
+  display: block;
+  font-size: 8.5px;
+  font-weight: 620;
+  line-height: 10px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--v2-text-text-base);
+  white-space: nowrap;
+}
+
+[data-component="quota-ring"][data-size="compact"] [data-slot="quota-ring-value"] {
+  font-size: 7px;
+  letter-spacing: -0.03em;
+}
+
+[data-component="tooltip-v2-trigger"].quota-ring-trigger {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+[data-component="quota-ring-details"] {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 150px;
+  max-width: 280px;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-slot="quota-ring-details-title"] {
+  font-weight: 600;
+  color: var(--v2-text-text-contrast, var(--v2-text-text-base));
+}
+
+[data-slot="quota-ring-details-plan"] {
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="quota-ring-details-updated"] {
+  color: var(--v2-text-text-muted);
+}
+
+[data-slot="quota-ring-details-row"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding-top: 3px;
+  border-top: 0.5px solid var(--v2-border-border-muted);
+}
+
+[data-slot="quota-ring-details-name"] {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--v2-text-text-base);
+}
+
+[data-slot="quota-ring-details-value"] {
+  color: var(--v2-state-fg-success, #61d47c);
+  font-weight: 530;
+}
+
+[data-slot="quota-ring-details-reset"] {
+  color: var(--v2-text-text-muted);
+}
